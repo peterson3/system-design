@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <!-- Roda com o runtime do .NET 8 ou qualquer versão mais nova instalada -->
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>SysDesign.Analyzer</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/**/*.cs" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+  <!-- Reconhecem EF Core e Dapper quando o repositório analisado não tem build -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="8.0.34" />
+    <PackageReference Include="Dapper" Version="2.1.100" />
+  </ItemGroup>
+
+  <!-- Analisadores prontos: não rodam neste projeto, são copiados para rules/ e aplicados ao código analisado -->
+  <ItemGroup>
+    <PackageReference Include="LinqContraband" Version="5.18.0" PrivateAssets="all" ExcludeAssets="analyzers" GeneratePathProperty="true" />
+    <PackageReference Include="Dapper.Advisor" Version="1.1.0" PrivateAssets="all" ExcludeAssets="analyzers" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Analyzers" Version="11.0.1" PrivateAssets="all" ExcludeAssets="analyzers" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.13.4" PrivateAssets="all" ExcludeAssets="analyzers" GeneratePathProperty="true" />
+  </ItemGroup>
+  <Target Name="CopyRules" AfterTargets="Build">
+    <ItemGroup>
+      <RuleDll Include="$(PkgLinqContraband)/analyzers/dotnet/cs/*.dll;$(PkgDapper_Advisor)/analyzers/dotnet/*.dll;$(PkgMicrosoft_EntityFrameworkCore_Analyzers)/analyzers/dotnet/cs/*.dll" />
+      <RuleDll Include="$(PkgMicrosoft_VisualStudio_Threading_Analyzers)/analyzers/cs/*.dll" Exclude="$(PkgMicrosoft_VisualStudio_Threading_Analyzers)/analyzers/cs/*CodeFixes.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RuleDll)" DestinationFolder="$(OutDir)rules" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

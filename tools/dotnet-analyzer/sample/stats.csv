@@ -1,0 +1,4 @@
+table,rows,indexes
+TB_ORDER,8000000,Id;CreatedAt;CustomerId
+Customers,1200000,Id
+Items,30000000,Id;OrderId

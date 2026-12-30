@@ -1,0 +1,1993 @@
+{
+  "kind": "dotnet-analysis",
+  "version": 1,
+  "repo": "Orders",
+  "env": "prod",
+  "rps": 480,
+  "pod": {
+    "replicas": 4,
+    "cpu": 1000,
+    "min": 4,
+    "max": 12,
+    "target": 70
+  },
+  "notes": [
+    "Tipos externos resolvidos com 53 bibliotecas do build.",
+    "Configuração de prod: 3 arquivos lidos, incluindo Orders.Config.",
+    "LinqContraband, Dapper.Advisor e analisadores da Microsoft: 5 achados novos e 11 confirmações; outros 1 estão em código que nenhuma entrada alcança.",
+    "Pesos dos endpoints vieram dos testes de carga (3 de 9 endpoints são exercitados)."
+  ],
+  "repos": {
+    "config": {
+      "name": "Orders.Config",
+      "files": 2
+    },
+    "loadTests": {
+      "name": "Orders.LoadTests",
+      "scripts": 1,
+      "endpoints": 3
+    }
+  },
+  "tables": [
+    {
+      "name": "Customers",
+      "entity": "Customer",
+      "rows": 1200000,
+      "indexes": [
+        "Id"
+      ]
+    },
+    {
+      "name": "Items",
+      "entity": "OrderItem",
+      "rows": 30000000,
+      "indexes": [
+        "Id",
+        "OrderId"
+      ]
+    },
+    {
+      "name": "TB_ORDER",
+      "entity": "Order",
+      "rows": 8000000,
+      "indexes": [
+        "CreatedAt",
+        "CustomerId",
+        "Id"
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "id": "ep:GET /api/customers",
+      "node": "ep:GET /api/customers",
+      "kind": "http",
+      "label": "GET /api/customers",
+      "weight": 0,
+      "via": null,
+      "linked": false
+    },
+    {
+      "id": "ep:GET /api/customers/{id:int}",
+      "node": "ep:GET /api/customers/{id:int}",
+      "kind": "http",
+      "label": "GET /api/customers/{id:int}",
+      "weight": 0,
+      "via": null,
+      "linked": false
+    },
+    {
+      "id": "ep:GET /api/customers/by-email",
+      "node": "ep:GET /api/customers/by-email",
+      "kind": "http",
+      "label": "GET /api/customers/by-email",
+      "weight": 0,
+      "via": null,
+      "linked": false
+    },
+    {
+      "id": "ep:GET /orders/{id:int}",
+      "node": "ep:GET /orders/{id:int}",
+      "kind": "http",
+      "label": "GET /orders/{id:int}",
+      "weight": 2,
+      "via": null,
+      "linked": false
+    },
+    {
+      "id": "ep:GET /orders",
+      "node": "ep:GET /orders",
+      "kind": "http",
+      "label": "GET /orders",
+      "weight": 1,
+      "via": null,
+      "linked": false
+    },
+    {
+      "id": "ep:GET /orders/report",
+      "node": "ep:GET /orders/report",
+      "kind": "http",
+      "label": "GET /orders/report",
+      "weight": 0,
+      "via": null,
+      "linked": false
+    },
+    {
+      "id": "ep:POST /orders",
+      "node": "ep:POST /orders",
+      "kind": "http",
+      "label": "POST /orders",
+      "weight": 1,
+      "via": null,
+      "linked": false
+    },
+    {
+      "id": "ep:POST /orders/{id:int}/approve",
+      "node": "ep:POST /orders/{id:int}/approve",
+      "kind": "http",
+      "label": "POST /orders/{id:int}/approve",
+      "weight": 0,
+      "via": null,
+      "linked": false
+    },
+    {
+      "id": "ep:POST /orders/{id:int}/cancel",
+      "node": "ep:POST /orders/{id:int}/cancel",
+      "kind": "http",
+      "label": "POST /orders/{id:int}/cancel",
+      "weight": 0,
+      "via": null,
+      "linked": false
+    },
+    {
+      "id": "ep:Consumir OrderCreated",
+      "node": "ep:Consumir OrderCreated",
+      "kind": "consumer",
+      "label": "Consumir OrderCreated",
+      "weight": 1,
+      "via": "mq:OrderCreated",
+      "linked": true
+    },
+    {
+      "id": "ep:Orders.Batch (job)",
+      "node": "ep:Orders.Batch (job)",
+      "kind": "job",
+      "label": "Orders.Batch (job)",
+      "weight": 1,
+      "via": null,
+      "linked": false
+    }
+  ],
+  "nodes": [
+    {
+      "id": "ep:GET /api/customers",
+      "type": "endpoint",
+      "name": "GET /api/customers",
+      "config": {
+        "verb": "GET",
+        "outputCache": 60,
+        "blocking": true
+      },
+      "findings": [
+        {
+          "rule": "output-cache",
+          "severity": "info",
+          "message": "ResponseCache só envia cabeçalhos: o ganho depende do cliente ou proxy respeitá-los.",
+          "fix": "Ajuste a taxa de acerto (supus 60%).",
+          "file": "src/Orders.Api/Features/CustomersController.cs",
+          "line": 12,
+          "tool": null,
+          "link": null
+        }
+      ],
+      "source": "src/Orders.Api/Features/CustomersController.cs:12",
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Api/Features/CustomersController.cs:14:400:",
+      "type": "dbquery",
+      "name": "CustomersController.List: Customer",
+      "config": {
+        "op": "read",
+        "rows": 1200000,
+        "access": "seek",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 20,
+        "tracking": true,
+        "rowKB": 0.13
+      },
+      "findings": [
+        {
+          "rule": "ef-page-order",
+          "severity": "media",
+          "message": "Skip/Take sem OrderBy: a ordem não é garantida e páginas podem repetir itens.",
+          "fix": "Ordene por uma chave única.",
+          "file": "src/Orders.Api/Features/CustomersController.cs",
+          "line": 14,
+          "tool": "LinqContraband LC015",
+          "link": "https://georgepwall1991.github.io/LinqContraband/LC015_MissingOrderBy.html"
+        },
+        {
+          "rule": "ef-offset",
+          "severity": "baixa",
+          "message": "Paginação por Skip lê e descarta todas as páginas anteriores.",
+          "fix": "Para páginas profundas, pagine pela última chave (keyset).",
+          "file": "src/Orders.Api/Features/CustomersController.cs",
+          "line": 14,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "sync-io",
+          "severity": "media",
+          "message": "ToList síncrono segura a thread durante a ida ao banco.",
+          "fix": "Use ToListAsync com await.",
+          "file": "src/Orders.Api/Features/CustomersController.cs",
+          "line": 14,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "ef-tracking",
+          "severity": "media",
+          "message": "Consulta só de leitura com change tracking ligado.",
+          "fix": "Adicione AsNoTracking() ou projete para um DTO com Select.",
+          "file": "src/Orders.Api/Features/CustomersController.cs",
+          "line": 14,
+          "tool": "LinqContraband LC009",
+          "link": "https://georgepwall1991.github.io/LinqContraband/LC009_MissingAsNoTracking.html"
+        }
+      ],
+      "source": "src/Orders.Api/Features/CustomersController.cs:14",
+      "detail": "db.Customers.Skip(page * 20).Take(20).ToList()",
+      "tables": [
+        "Customers"
+      ],
+      "route": null
+    },
+    {
+      "id": "db:OrdersDbContext",
+      "type": "sqlserver",
+      "name": "Orders (banco)",
+      "config": {
+        "latency": 1,
+        "pool": 50
+      },
+      "findings": [],
+      "source": null,
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "ep:GET /api/customers/{id:int}",
+      "type": "endpoint",
+      "name": "GET /api/customers/{id:int}",
+      "config": {
+        "verb": "GET"
+      },
+      "findings": [],
+      "source": "src/Orders.Api/Features/CustomersController.cs:16",
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Api/Features/CustomersController.cs:19:610:",
+      "type": "dbquery",
+      "name": "CustomersController.Get: Customer",
+      "config": {
+        "op": "read",
+        "rows": 1200000,
+        "access": "seek",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 1,
+        "tracking": false,
+        "rowKB": 0.13
+      },
+      "findings": [],
+      "source": "src/Orders.Api/Features/CustomersController.cs:19",
+      "detail": "db.Customers.AsNoTracking().FirstOrDefaultAsync…",
+      "tables": [
+        "Customers"
+      ],
+      "route": null
+    },
+    {
+      "id": "cache:memorycache",
+      "type": "memorycache",
+      "name": "Cache em memória",
+      "config": {},
+      "findings": [
+        {
+          "rule": "cache-no-ttl",
+          "severity": "media",
+          "message": "Valor gravado no cache sem expiração.",
+          "fix": "Defina AbsoluteExpirationRelativeToNow para não servir dado velho nem crescer sem limite.",
+          "file": "src/Orders.Api/Features/CustomersController.cs",
+          "line": 19,
+          "tool": null,
+          "link": null
+        }
+      ],
+      "source": null,
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "ep:GET /api/customers/by-email",
+      "type": "endpoint",
+      "name": "GET /api/customers/by-email",
+      "config": {
+        "verb": "GET",
+        "blocking": true
+      },
+      "findings": [
+        {
+          "rule": "async-blocking",
+          "severity": "alta",
+          "message": ".Result bloqueia uma thread do pool enquanto espera I/O; sob carga causa thread pool starvation.",
+          "fix": "Use await de ponta a ponta.",
+          "file": "src/Orders.Api/Features/CustomersController.cs",
+          "line": 24,
+          "tool": "VS Threading Analyzers VSTHRD002",
+          "link": "https://microsoft.github.io/vs-threading/analyzers/VSTHRD002.html"
+        }
+      ],
+      "source": "src/Orders.Api/Features/CustomersController.cs:23",
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Api/Features/CustomersController.cs:24:824:",
+      "type": "dbquery",
+      "name": "CustomersController.ByEmail: Customer",
+      "config": {
+        "op": "read",
+        "rows": 1200000,
+        "access": "scan",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 1,
+        "tracking": false,
+        "rowKB": 0.13
+      },
+      "findings": [
+        {
+          "rule": "ef-no-index",
+          "severity": "alta",
+          "message": "Filtro por Email sem índice conhecido em Customers: varre 1.200.000 registros.",
+          "fix": "Crie um índice em Customers(Email).",
+          "file": "src/Orders.Api/Features/CustomersController.cs",
+          "line": 24,
+          "tool": null,
+          "link": null
+        }
+      ],
+      "source": "src/Orders.Api/Features/CustomersController.cs:24",
+      "detail": "db.Customers.AsNoTracking().FirstOrDefaultAsync…",
+      "tables": [
+        "Customers"
+      ],
+      "route": null
+    },
+    {
+      "id": "ep:GET /orders/{id:int}",
+      "type": "endpoint",
+      "name": "GET /orders/{id:int}",
+      "config": {
+        "verb": "GET"
+      },
+      "findings": [],
+      "source": "src/Orders.Api/Program.cs:31",
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "uc:Orders.Api.Features.GetOrderHandler",
+      "type": "usecase",
+      "name": "GetOrderHandler",
+      "config": {},
+      "findings": [],
+      "source": "src/Orders.Api/Features/GetOrder.cs:12",
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "cache:redis",
+      "type": "redis",
+      "name": "Redis",
+      "config": {},
+      "findings": [
+        {
+          "rule": "cache-no-ttl",
+          "severity": "media",
+          "message": "Valor gravado no cache sem expiração.",
+          "fix": "Defina AbsoluteExpirationRelativeToNow para não servir dado velho nem crescer sem limite.",
+          "file": "src/Orders.Api/Features/GetOrder.cs",
+          "line": 18,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "cache-stampede",
+          "severity": "baixa",
+          "message": "Quando a chave expira, várias requisições recalculam o mesmo valor ao mesmo tempo.",
+          "fix": "Use HybridCache (.NET 9+) ou FusionCache, que agrupam as chamadas.",
+          "file": "src/Orders.Api/Features/GetOrder.cs",
+          "line": 18,
+          "tool": null,
+          "link": null
+        }
+      ],
+      "source": null,
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Api/Infra/Data.cs:50:2278:",
+      "type": "dbquery",
+      "name": "OrderRepository.GetFullAsync",
+      "config": {
+        "op": "read",
+        "rows": 8000000,
+        "access": "seek",
+        "joins": 3,
+        "cartesian": 100,
+        "returned": 1,
+        "tracking": true,
+        "rowKB": 0.17
+      },
+      "findings": [
+        {
+          "rule": "ef-cartesian",
+          "severity": "alta",
+          "message": "2 Includes de coleção na mesma query multiplicam as linhas (explosão cartesiana).",
+          "fix": "Use AsSplitQuery() ou projete com Select.",
+          "file": "src/Orders.Api/Infra/Data.cs",
+          "line": 50,
+          "tool": "LinqContraband LC006",
+          "link": "https://georgepwall1991.github.io/LinqContraband/LC006_CartesianExplosion.html"
+        },
+        {
+          "rule": "ef-include-unused",
+          "severity": "baixa",
+          "message": "Payments é carregado com Include, mas nenhum código do repositório o acessa.",
+          "fix": "Se só aparece na serialização, projete com Select. Se não é usado (nem para exclusão em cascata), remova e carregue sob demanda.",
+          "file": "src/Orders.Api/Infra/Data.cs",
+          "line": 50,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "ef-include-unused",
+          "severity": "baixa",
+          "message": "Customer é carregado com Include, mas nenhum código do repositório o acessa.",
+          "fix": "Se só aparece na serialização, projete com Select. Se não é usado (nem para exclusão em cascata), remova e carregue sob demanda.",
+          "file": "src/Orders.Api/Infra/Data.cs",
+          "line": 50,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "ef-tracking",
+          "severity": "media",
+          "message": "Consulta só de leitura com change tracking ligado.",
+          "fix": "Adicione AsNoTracking() ou projete para um DTO com Select.",
+          "file": "src/Orders.Api/Infra/Data.cs",
+          "line": 50,
+          "tool": null,
+          "link": null
+        }
+      ],
+      "source": "src/Orders.Api/Infra/Data.cs:50",
+      "detail": "db.Orders.Include(o => o.Items).Include(o => o.…",
+      "tables": [
+        "TB_ORDER"
+      ],
+      "route": null
+    },
+    {
+      "id": "ep:GET /orders",
+      "type": "endpoint",
+      "name": "GET /orders",
+      "config": {
+        "verb": "GET"
+      },
+      "findings": [],
+      "source": "src/Orders.Api/Program.cs:32",
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "uc:Orders.Api.Features.SearchOrdersHandler",
+      "type": "usecase",
+      "name": "SearchOrdersHandler",
+      "config": {},
+      "findings": [],
+      "source": "src/Orders.Api/Features/SearchOrders.cs:14",
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Api/Infra/Data.cs:56:2658:",
+      "type": "dbquery",
+      "name": "OrderRepository.SearchAsync",
+      "config": {
+        "op": "read",
+        "rows": 8000000,
+        "access": "scan",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 80000,
+        "tracking": true,
+        "rowKB": 0.17
+      },
+      "findings": [
+        {
+          "rule": "ef-non-sargable",
+          "severity": "alta",
+          "message": "ToLower sobre a coluna Notes impede o uso do índice.",
+          "fix": "Compare a coluna sem função, use prefixo (StartsWith), coluna computada indexada ou índice full-text.",
+          "file": "src/Orders.Api/Infra/Data.cs",
+          "line": 55,
+          "tool": "LinqContraband LC014",
+          "link": "https://georgepwall1991.github.io/LinqContraband/LC014_AvoidStringCaseConversion.html"
+        },
+        {
+          "rule": "ef-no-page",
+          "severity": "media",
+          "message": "Lista sem limite: o tamanho da resposta cresce com a base.",
+          "fix": "Adicione Take/paginação.",
+          "file": "src/Orders.Api/Infra/Data.cs",
+          "line": 56,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "ef-tracking",
+          "severity": "media",
+          "message": "Consulta só de leitura com change tracking ligado.",
+          "fix": "Adicione AsNoTracking() ou projete para um DTO com Select.",
+          "file": "src/Orders.Api/Infra/Data.cs",
+          "line": 56,
+          "tool": null,
+          "link": null
+        }
+      ],
+      "source": "src/Orders.Api/Infra/Data.cs:56",
+      "detail": "query.ToListAsync(ct)",
+      "tables": [
+        "TB_ORDER"
+      ],
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Api/Features/SearchOrders.cs:19:713:",
+      "type": "dbquery",
+      "name": "SearchOrdersHandler: Customer",
+      "config": {
+        "op": "read",
+        "rows": 1200000,
+        "access": "seek",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 1,
+        "tracking": true,
+        "rowKB": 0.13,
+        "executions": 10,
+        "parallelRuns": false
+      },
+      "findings": [
+        {
+          "rule": "ef-n1",
+          "severity": "alta",
+          "message": "N+1: a query roda uma vez para cada item do laço (estimado em 10×).",
+          "fix": "Busque tudo de uma vez: Where(x => ids.Contains(x.Id)), Include ou join.",
+          "file": "src/Orders.Api/Features/SearchOrders.cs",
+          "line": 19,
+          "tool": "LinqContraband LC007",
+          "link": "https://georgepwall1991.github.io/LinqContraband/LC007_NPlusOneLooper.html"
+        },
+        {
+          "rule": "ef-tracking",
+          "severity": "media",
+          "message": "Consulta só de leitura com change tracking ligado.",
+          "fix": "Adicione AsNoTracking() ou projete para um DTO com Select.",
+          "file": "src/Orders.Api/Features/SearchOrders.cs",
+          "line": 19,
+          "tool": "LinqContraband LC009",
+          "link": "https://georgepwall1991.github.io/LinqContraband/LC009_MissingAsNoTracking.html"
+        },
+        {
+          "rule": "LC023",
+          "severity": "baixa",
+          "message": "Busca por chave primária: Find/FindAsync aproveita a entidade já carregada.",
+          "fix": "Use 'Find' or 'FindAsync' instead of 'FirstOrDefaultAsync' when querying by primary key to leverage the change tracker cache",
+          "file": "src/Orders.Api/Features/SearchOrders.cs",
+          "line": 19,
+          "tool": "LinqContraband LC023",
+          "link": "https://georgepwall1991.github.io/LinqContraband/LC023_FindInsteadOfFirstOrDefault.html"
+        }
+      ],
+      "source": "src/Orders.Api/Features/SearchOrders.cs:19",
+      "detail": "db.Customers.FirstOrDefaultAsync(c => c.Id == o…",
+      "tables": [
+        "Customers"
+      ],
+      "route": null
+    },
+    {
+      "id": "http:IPricingApi.GetQuoteAsync@src/Orders.Api/Features/SearchOrders.cs:20",
+      "type": "httpcall",
+      "name": "IPricingApi.GetQuoteAsync (laço)",
+      "config": {
+        "timeout": 100000,
+        "executions": 10,
+        "parallelRuns": false
+      },
+      "findings": [
+        {
+          "rule": "http-no-resilience",
+          "severity": "media",
+          "message": "Chamada HTTP sem retry nem circuit breaker configurados.",
+          "fix": "Adicione AddStandardResilienceHandler() (Microsoft.Extensions.Http.Resilience).",
+          "file": "src/Orders.Api/Features/SearchOrders.cs",
+          "line": 20,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "http-timeout",
+          "severity": "media",
+          "message": "Sem timeout explícito: vale o padrão de 100 s do HttpClient, e requisições lentas se acumulam.",
+          "fix": "Defina um timeout menor que o SLA do endpoint.",
+          "file": "src/Orders.Api/Features/SearchOrders.cs",
+          "line": 20,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "http-n1",
+          "severity": "alta",
+          "message": "Uma chamada HTTP por item do laço, em sequência.",
+          "fix": "Use um endpoint em lote ou Parallel.ForEachAsync com limite.",
+          "file": "src/Orders.Api/Features/SearchOrders.cs",
+          "line": 20,
+          "tool": null,
+          "link": null
+        }
+      ],
+      "source": "src/Orders.Api/Features/SearchOrders.cs:20",
+      "detail": null,
+      "tables": null,
+      "route": "GET /quotes/{id}"
+    },
+    {
+      "id": "ext:IPricingApi",
+      "type": "thirdparty",
+      "name": "Pricing (externo)",
+      "config": {
+        "jitter": 20,
+        "errorRate": 0.5,
+        "slowPct": 1,
+        "capacity": 5000
+      },
+      "findings": [],
+      "source": null,
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Api/Features/SearchOrders.cs:21:919:",
+      "type": "dbquery",
+      "name": "Order.Items (lazy)",
+      "config": {
+        "op": "read",
+        "rows": 30000000,
+        "access": "seek",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 10,
+        "tracking": false,
+        "rowKB": 0.05,
+        "executions": 10,
+        "parallelRuns": false
+      },
+      "findings": [
+        {
+          "rule": "ef-lazy-n1",
+          "severity": "alta",
+          "message": "Lazy loading de Items dentro de um laço: uma query por item.",
+          "fix": "Carregue junto com Include(x => x.Items) ou, melhor, projete só o necessário com Select.",
+          "file": "src/Orders.Api/Features/SearchOrders.cs",
+          "line": 21,
+          "tool": null,
+          "link": null
+        }
+      ],
+      "source": "src/Orders.Api/Features/SearchOrders.cs:21",
+      "detail": "order.Items",
+      "tables": [
+        "Items"
+      ],
+      "route": null
+    },
+    {
+      "id": "ep:GET /orders/report",
+      "type": "endpoint",
+      "name": "GET /orders/report",
+      "config": {
+        "verb": "GET"
+      },
+      "findings": [],
+      "source": "src/Orders.Api/Program.cs:33",
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "uc:Orders.Api.Features.ReportHandler",
+      "type": "usecase",
+      "name": "ReportHandler",
+      "config": {},
+      "findings": [],
+      "source": "src/Orders.Api/Features/SearchOrders.cs:37",
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Api/Features/SearchOrders.cs:40:1663:",
+      "type": "dbquery",
+      "name": "ReportHandler.Handle",
+      "config": {
+        "op": "read",
+        "rows": 8000000,
+        "access": "scan",
+        "joins": 2,
+        "cartesian": 1,
+        "returned": 80000,
+        "tracking": false,
+        "rowKB": 0.17,
+        "lockHint": "nolock"
+      },
+      "findings": [
+        {
+          "rule": "sql-select-star",
+          "severity": "media",
+          "message": "SELECT * traz todas as colunas e impede índices de cobertura.",
+          "fix": "Liste só as colunas usadas.",
+          "file": "src/Orders.Api/Features/SearchOrders.cs",
+          "line": 40,
+          "tool": "Dapper.Advisor DAP219",
+          "link": "https://aot.dapperlib.dev/rules/DAP219"
+        },
+        {
+          "rule": "sql-nolock",
+          "severity": "baixa",
+          "message": "NOLOCK pode ler dados não confirmados, repetidos ou faltantes.",
+          "fix": "Prefira READ_COMMITTED_SNAPSHOT no banco.",
+          "file": "src/Orders.Api/Features/SearchOrders.cs",
+          "line": 40,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "sql-non-sargable",
+          "severity": "alta",
+          "message": "CONVERT sobre a coluna no WHERE impede o uso do índice.",
+          "fix": "Aplique a função no parâmetro, ou compare por intervalo (>= início e < fim).",
+          "file": "src/Orders.Api/Features/SearchOrders.cs",
+          "line": 40,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "sql-like",
+          "severity": "alta",
+          "message": "LIKE com % no início em Name força varredura.",
+          "fix": "Use busca por prefixo ou índice full-text.",
+          "file": "src/Orders.Api/Features/SearchOrders.cs",
+          "line": 40,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "DAP214",
+          "severity": "alta",
+          "message": "O SQL usa um parâmetro que não foi informado.",
+          "fix": "Variable @name is not declared and no corresponding parameter exists",
+          "file": "src/Orders.Api/Features/SearchOrders.cs",
+          "line": 30,
+          "tool": "Dapper.Advisor DAP214",
+          "link": "https://aot.dapperlib.dev/rules/DAP214"
+        }
+      ],
+      "source": "src/Orders.Api/Features/SearchOrders.cs:40",
+      "detail": "SELECT * FROM TB_ORDER o WITH (NOLOCK) JOIN Customers c ON c.Id = o.CustomerId LEFT JOIN Items i ON i.OrderId = o.Id WHERE CONVERT(date, o.CreatedAt) = @day AND c.Name LIKE '%' + @name",
+      "tables": [
+        "Customers",
+        "Items",
+        "TB_ORDER"
+      ],
+      "route": null
+    },
+    {
+      "id": "ep:POST /orders",
+      "type": "endpoint",
+      "name": "POST /orders",
+      "config": {
+        "verb": "POST"
+      },
+      "findings": [],
+      "source": "src/Orders.Api/Program.cs:34",
+      "detail": null,
+      "tables": null,
+      "route": null,
+      "steps": [
+        {
+          "kind": "call",
+          "uses": [],
+          "tx": 0,
+          "loop": false,
+          "scan": false,
+          "at": "src/Orders.Api/Program.cs:34",
+          "node": "uc:Orders.Api.Features.CreateOrderUseCase"
+        }
+      ]
+    },
+    {
+      "id": "uc:Orders.Api.Features.CreateOrderUseCase",
+      "type": "usecase",
+      "name": "CreateOrderUseCase",
+      "config": {
+        "lock": "process",
+        "lockKeys": 1,
+        "lockMs": 50
+      },
+      "findings": [
+        {
+          "rule": "lock-io",
+          "severity": "alta",
+          "message": "SemaphoreSlim global mantido durante I/O: as requisições passam uma por vez em cada pod.",
+          "fix": "Trave por chave (id do registro), tire o I/O de dentro do lock ou use concorrência otimista.",
+          "file": "src/Orders.Api/Features/CreateOrder.cs",
+          "line": 16,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "lock-process",
+          "severity": "media",
+          "message": "O lock vale só dentro de um pod; com várias réplicas não garante exclusividade.",
+          "fix": "Se a exclusividade é regra de negócio, use lock distribuído ou restrição no banco.",
+          "file": "src/Orders.Api/Features/CreateOrder.cs",
+          "line": 16,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "http-sequential",
+          "severity": "media",
+          "message": "FraudClient.CheckAsync e IPricingApi.GetQuoteAsync são aguardadas em sequência, mas são independentes.",
+          "fix": "Dispare as duas e use Task.WhenAll.",
+          "file": "src/Orders.Api/Features/CreateOrder.cs",
+          "line": 21,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "msg-no-outbox",
+          "severity": "media",
+          "message": "Grava no banco e publica em seguida: se o processo cair entre os dois, o evento se perde.",
+          "fix": "Use o padrão outbox: grave o evento na mesma transação e publique depois (AddEntityFrameworkOutbox no MassTransit).",
+          "file": "src/Orders.Api/Features/CreateOrder.cs",
+          "line": 37,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "VSTHRD103",
+          "severity": "media",
+          "message": "Versão síncrona chamada dentro de método assíncrono.",
+          "fix": "Add synchronously blocks. Await AddAsync instead.",
+          "file": "src/Orders.Api/Features/CreateOrder.cs",
+          "line": 34,
+          "tool": "VS Threading Analyzers VSTHRD103",
+          "link": "https://microsoft.github.io/vs-threading/analyzers/VSTHRD103.html"
+        }
+      ],
+      "source": "src/Orders.Api/Features/CreateOrder.cs:14",
+      "detail": null,
+      "tables": null,
+      "route": null,
+      "steps": [
+        {
+          "kind": "save",
+          "uses": [
+            {
+              "table": "TB_ORDER",
+              "op": "insert"
+            }
+          ],
+          "tx": 1,
+          "loop": false,
+          "scan": false,
+          "at": "src/Orders.Api/Features/CreateOrder.cs:35",
+          "node": "q:src/Orders.Api/Features/CreateOrder.cs:35:1231:"
+        }
+      ]
+    },
+    {
+      "id": "http:FraudClient.CheckAsync",
+      "type": "httpcall",
+      "name": "FraudClient.CheckAsync",
+      "config": {
+        "timeout": 5000,
+        "retries": 3,
+        "breaker": true
+      },
+      "findings": [
+        {
+          "rule": "http-in-transaction",
+          "severity": "alta",
+          "message": "Chamada HTTP com transação de banco aberta: os locks duram o tempo da integração.",
+          "fix": "Chame a integração antes de abrir a transação.",
+          "file": "src/Orders.Api/Infra/Integrations.cs",
+          "line": 13,
+          "tool": null,
+          "link": null
+        }
+      ],
+      "source": "src/Orders.Api/Infra/Integrations.cs:13",
+      "detail": null,
+      "tables": null,
+      "route": "POST /fraud/check"
+    },
+    {
+      "id": "ext:FraudClient",
+      "type": "thirdparty",
+      "name": "Fraud (externo)",
+      "config": {
+        "jitter": 20,
+        "errorRate": 0.5,
+        "slowPct": 1,
+        "capacity": 5000
+      },
+      "findings": [],
+      "source": null,
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "http:IPricingApi.GetQuoteAsync",
+      "type": "httpcall",
+      "name": "IPricingApi.GetQuoteAsync",
+      "config": {
+        "timeout": 100000
+      },
+      "findings": [
+        {
+          "rule": "http-no-resilience",
+          "severity": "media",
+          "message": "Chamada HTTP sem retry nem circuit breaker configurados.",
+          "fix": "Adicione AddStandardResilienceHandler() (Microsoft.Extensions.Http.Resilience).",
+          "file": "src/Orders.Api/Features/CreateOrder.cs",
+          "line": 21,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "http-timeout",
+          "severity": "media",
+          "message": "Sem timeout explícito: vale o padrão de 100 s do HttpClient, e requisições lentas se acumulam.",
+          "fix": "Defina um timeout menor que o SLA do endpoint.",
+          "file": "src/Orders.Api/Features/CreateOrder.cs",
+          "line": 21,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "http-in-transaction",
+          "severity": "alta",
+          "message": "Chamada HTTP com transação de banco aberta: os locks duram o tempo da integração.",
+          "fix": "Chame a integração antes de abrir a transação.",
+          "file": "src/Orders.Api/Features/CreateOrder.cs",
+          "line": 21,
+          "tool": null,
+          "link": null
+        }
+      ],
+      "source": "src/Orders.Api/Features/CreateOrder.cs:21",
+      "detail": null,
+      "tables": null,
+      "route": "GET /quotes/{id}"
+    },
+    {
+      "id": "q:src/Orders.Api/Features/CreateOrder.cs:27:960:",
+      "type": "dbquery",
+      "name": "CreateOrderUseCase: OrderItem",
+      "config": {
+        "op": "read",
+        "rows": 30000000,
+        "access": "scan",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 1,
+        "tracking": false,
+        "rowKB": 0.05
+      },
+      "findings": [
+        {
+          "rule": "ef-no-index",
+          "severity": "alta",
+          "message": "Filtro por ProductId sem índice conhecido em Items: varre 30.000.000 registros.",
+          "fix": "Crie um índice em Items(ProductId).",
+          "file": "src/Orders.Api/Features/CreateOrder.cs",
+          "line": 27,
+          "tool": null,
+          "link": null
+        }
+      ],
+      "source": "src/Orders.Api/Features/CreateOrder.cs:27",
+      "detail": "db.Items.Where(i => i.ProductId == 10).CountAsy…",
+      "tables": [
+        "Items"
+      ],
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Api/Features/CreateOrder.cs:30:1093:",
+      "type": "dbquery",
+      "name": "CreateOrderUseCase: Customer",
+      "config": {
+        "op": "read",
+        "rows": 1200000,
+        "access": "seek",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 1,
+        "tracking": true,
+        "rowKB": 0.13
+      },
+      "findings": [],
+      "source": "src/Orders.Api/Features/CreateOrder.cs:30",
+      "detail": "db.Customers.FindAsync(request.CustomerId)",
+      "tables": [
+        "Customers"
+      ],
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Api/Features/CreateOrder.cs:35:1231:",
+      "type": "dbquery",
+      "name": "CreateOrderUseCase.SaveChanges",
+      "config": {
+        "op": "write",
+        "rows": 100000,
+        "access": "seek",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 1,
+        "tracking": false,
+        "writeIndexes": 2
+      },
+      "findings": [],
+      "source": "src/Orders.Api/Features/CreateOrder.cs:35",
+      "detail": "db.SaveChangesAsync(ct)",
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "mq:OrderCreated",
+      "type": "rabbitmq",
+      "name": "OrderCreated",
+      "config": {
+        "onFail": "drop",
+        "dlq": true,
+        "idempotent": false
+      },
+      "findings": [],
+      "source": null,
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "ep:POST /orders/{id:int}/approve",
+      "type": "endpoint",
+      "name": "POST /orders/{id:int}/approve",
+      "config": {
+        "verb": "POST"
+      },
+      "findings": [],
+      "source": "src/Orders.Api/Program.cs:35",
+      "detail": null,
+      "tables": null,
+      "route": null,
+      "steps": [
+        {
+          "kind": "call",
+          "uses": [],
+          "tx": 0,
+          "loop": false,
+          "scan": false,
+          "at": "src/Orders.Api/Program.cs:35",
+          "node": "uc:Orders.Api.Features.ApproveOrderUseCase"
+        }
+      ]
+    },
+    {
+      "id": "uc:Orders.Api.Features.ApproveOrderUseCase",
+      "type": "usecase",
+      "name": "ApproveOrderUseCase",
+      "config": {},
+      "findings": [],
+      "source": "src/Orders.Api/Features/ChangeOrder.cs:9",
+      "detail": null,
+      "tables": null,
+      "route": null,
+      "steps": [
+        {
+          "kind": "save",
+          "uses": [
+            {
+              "table": "TB_ORDER",
+              "op": "update"
+            }
+          ],
+          "tx": 2,
+          "loop": false,
+          "scan": false,
+          "at": "src/Orders.Api/Features/ChangeOrder.cs:14",
+          "node": "q:src/Orders.Api/Features/ChangeOrder.cs:14:530:"
+        },
+        {
+          "kind": "sql",
+          "uses": [
+            {
+              "table": "Items",
+              "op": "update"
+            }
+          ],
+          "tx": 2,
+          "loop": false,
+          "scan": false,
+          "at": "src/Orders.Api/Features/ChangeOrder.cs:15",
+          "node": "q:src/Orders.Api/Features/ChangeOrder.cs:15:569:"
+        }
+      ]
+    },
+    {
+      "id": "q:src/Orders.Api/Features/ChangeOrder.cs:12:438:",
+      "type": "dbquery",
+      "name": "ApproveOrderUseCase: Order",
+      "config": {
+        "op": "read",
+        "rows": 8000000,
+        "access": "seek",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 1,
+        "tracking": true,
+        "rowKB": 0.17
+      },
+      "findings": [],
+      "source": "src/Orders.Api/Features/ChangeOrder.cs:12",
+      "detail": "db.Orders.FirstAsync(o => o.Id == id, ct)",
+      "tables": [
+        "TB_ORDER"
+      ],
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Api/Features/ChangeOrder.cs:14:530:",
+      "type": "dbquery",
+      "name": "ApproveOrderUseCase.SaveChanges",
+      "config": {
+        "op": "write",
+        "rows": 100000,
+        "access": "seek",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 1,
+        "tracking": false,
+        "writeIndexes": 2
+      },
+      "findings": [],
+      "source": "src/Orders.Api/Features/ChangeOrder.cs:14",
+      "detail": "db.SaveChangesAsync(ct)",
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Api/Features/ChangeOrder.cs:15:569:",
+      "type": "dbquery",
+      "name": "ApproveOrderUseCase: OrderItem",
+      "config": {
+        "op": "write",
+        "rows": 30000000,
+        "access": "seek",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 1,
+        "tracking": false,
+        "writeIndexes": 2,
+        "rowKB": 0.05
+      },
+      "findings": [],
+      "source": "src/Orders.Api/Features/ChangeOrder.cs:15",
+      "detail": "db.Items.Where(i => i.OrderId == id).ExecuteUpd…",
+      "tables": [
+        "Items"
+      ],
+      "route": null
+    },
+    {
+      "id": "ep:POST /orders/{id:int}/cancel",
+      "type": "endpoint",
+      "name": "POST /orders/{id:int}/cancel",
+      "config": {
+        "verb": "POST"
+      },
+      "findings": [],
+      "source": "src/Orders.Api/Program.cs:36",
+      "detail": null,
+      "tables": null,
+      "route": null,
+      "steps": [
+        {
+          "kind": "call",
+          "uses": [],
+          "tx": 0,
+          "loop": false,
+          "scan": false,
+          "at": "src/Orders.Api/Program.cs:36",
+          "node": "uc:Orders.Api.Features.CancelOrderUseCase"
+        }
+      ]
+    },
+    {
+      "id": "uc:Orders.Api.Features.CancelOrderUseCase",
+      "type": "usecase",
+      "name": "CancelOrderUseCase",
+      "config": {},
+      "findings": [],
+      "source": "src/Orders.Api/Features/ChangeOrder.cs:22",
+      "detail": null,
+      "tables": null,
+      "route": null,
+      "steps": [
+        {
+          "kind": "sql",
+          "uses": [
+            {
+              "table": "Items",
+              "op": "delete"
+            }
+          ],
+          "tx": 3,
+          "loop": false,
+          "scan": false,
+          "at": "src/Orders.Api/Features/ChangeOrder.cs:25",
+          "node": "q:src/Orders.Api/Features/ChangeOrder.cs:25:959:"
+        },
+        {
+          "kind": "sql",
+          "uses": [
+            {
+              "table": "TB_ORDER",
+              "op": "update"
+            }
+          ],
+          "tx": 3,
+          "loop": false,
+          "scan": false,
+          "at": "src/Orders.Api/Features/ChangeOrder.cs:26",
+          "node": "q:src/Orders.Api/Features/ChangeOrder.cs:26:1034:"
+        }
+      ]
+    },
+    {
+      "id": "q:src/Orders.Api/Features/ChangeOrder.cs:25:959:",
+      "type": "dbquery",
+      "name": "CancelOrderUseCase: OrderItem",
+      "config": {
+        "op": "write",
+        "rows": 30000000,
+        "access": "seek",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 1,
+        "tracking": false,
+        "writeIndexes": 2,
+        "rowKB": 0.05
+      },
+      "findings": [],
+      "source": "src/Orders.Api/Features/ChangeOrder.cs:25",
+      "detail": "db.Items.Where(i => i.OrderId == id).ExecuteDel…",
+      "tables": [
+        "Items"
+      ],
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Api/Features/ChangeOrder.cs:26:1034:",
+      "type": "dbquery",
+      "name": "CancelOrderUseCase: Order",
+      "config": {
+        "op": "write",
+        "rows": 8000000,
+        "access": "seek",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 1,
+        "tracking": false,
+        "writeIndexes": 3,
+        "rowKB": 0.17
+      },
+      "findings": [],
+      "source": "src/Orders.Api/Features/ChangeOrder.cs:26",
+      "detail": "db.Orders.Where(o => o.Id == id).ExecuteUpdateA…",
+      "tables": [
+        "TB_ORDER"
+      ],
+      "route": null
+    },
+    {
+      "id": "ep:Consumir OrderCreated",
+      "type": "endpoint",
+      "name": "Consumir OrderCreated",
+      "config": {
+        "verb": "EVENT"
+      },
+      "findings": [
+        {
+          "rule": "msg-no-retry",
+          "severity": "media",
+          "message": "Consumidor sem retry: qualquer falha momentânea manda a mensagem direto para a fila _error.",
+          "fix": "Configure UseMessageRetry (falhas rápidas) e UseDelayedRedelivery (integração fora do ar).",
+          "file": "src/Orders.Api/Features/CreateOrder.cs",
+          "line": 46,
+          "tool": null,
+          "link": null
+        }
+      ],
+      "source": "src/Orders.Api/Features/CreateOrder.cs:46",
+      "detail": null,
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Api/Infra/Data.cs:59:2731:",
+      "type": "dbquery",
+      "name": "OrderRepository.AllAsync",
+      "config": {
+        "op": "read",
+        "rows": 8000000,
+        "access": "scan",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 8000000,
+        "tracking": true,
+        "rowKB": 0.17
+      },
+      "findings": [
+        {
+          "rule": "ef-unbounded",
+          "severity": "alta",
+          "message": "Carrega a tabela TB_ORDER inteira para a memória.",
+          "fix": "Filtre e pagine (Where + Take).",
+          "file": "src/Orders.Api/Infra/Data.cs",
+          "line": 59,
+          "tool": "LinqContraband LC031",
+          "link": "https://georgepwall1991.github.io/LinqContraband/LC031_UnboundedQueryMaterialization.html"
+        },
+        {
+          "rule": "ef-client-eval",
+          "severity": "alta",
+          "message": "Os dados são trazidos para a memória e só depois filtrados ou contados.",
+          "fix": "Mova o filtro para antes do ToList, para rodar no banco.",
+          "file": "src/Orders.Api/Features/CreateOrder.cs",
+          "line": 49,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "ef-tracking",
+          "severity": "media",
+          "message": "Consulta só de leitura com change tracking ligado.",
+          "fix": "Adicione AsNoTracking() ou projete para um DTO com Select.",
+          "file": "src/Orders.Api/Infra/Data.cs",
+          "line": 59,
+          "tool": null,
+          "link": null
+        }
+      ],
+      "source": "src/Orders.Api/Infra/Data.cs:59",
+      "detail": "db.Orders.ToListAsync()",
+      "tables": [
+        "TB_ORDER"
+      ],
+      "route": null
+    },
+    {
+      "id": "ep:Orders.Batch (job)",
+      "type": "controlm",
+      "name": "Orders.Batch (job)",
+      "config": {},
+      "findings": [],
+      "source": "src/Orders.Batch/Closing.cs:8",
+      "detail": null,
+      "tables": null,
+      "route": null,
+      "steps": [
+        {
+          "kind": "save",
+          "uses": [
+            {
+              "table": "TB_ORDER",
+              "op": "update"
+            }
+          ],
+          "tx": 0,
+          "loop": true,
+          "scan": false,
+          "at": "src/Orders.Batch/Closing.cs:15",
+          "node": "q:src/Orders.Batch/Closing.cs:15:445:"
+        }
+      ]
+    },
+    {
+      "id": "q:src/Orders.Batch/Closing.cs:11:288:",
+      "type": "dbquery",
+      "name": "Closing.Main: Order",
+      "config": {
+        "op": "read",
+        "rows": 8000000,
+        "access": "scan",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 100,
+        "tracking": true,
+        "rowKB": 0.17
+      },
+      "findings": [
+        {
+          "rule": "ef-no-index",
+          "severity": "alta",
+          "message": "Filtro por Status sem índice conhecido em TB_ORDER: varre 8.000.000 registros.",
+          "fix": "Crie um índice em TB_ORDER(Status).",
+          "file": "src/Orders.Batch/Closing.cs",
+          "line": 11,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "ef-no-page",
+          "severity": "media",
+          "message": "Lista sem limite: o tamanho da resposta cresce com a base.",
+          "fix": "Adicione Take/paginação.",
+          "file": "src/Orders.Batch/Closing.cs",
+          "line": 11,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "LC031",
+          "severity": "baixa",
+          "message": "Lista materializada sem limite de registros.",
+          "fix": "Query materializes from 'Orders' without Take, First, or similar bounding. Consider adding Take(n) to prevent loading unbounded data.",
+          "file": "src/Orders.Batch/Closing.cs",
+          "line": 11,
+          "tool": "LinqContraband LC031",
+          "link": "https://georgepwall1991.github.io/LinqContraband/LC031_UnboundedQueryMaterialization.html"
+        }
+      ],
+      "source": "src/Orders.Batch/Closing.cs:11",
+      "detail": "db.Orders.Where(o => o.Status == \"OPEN\").ToList…",
+      "tables": [
+        "TB_ORDER"
+      ],
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Batch/Closing.cs:15:445:",
+      "type": "dbquery",
+      "name": "Closing.SaveChanges",
+      "config": {
+        "op": "write",
+        "rows": 100000,
+        "access": "seek",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 1,
+        "tracking": false,
+        "writeIndexes": 2,
+        "executions": 10,
+        "parallelRuns": false
+      },
+      "findings": [
+        {
+          "rule": "ef-save-loop",
+          "severity": "alta",
+          "message": "SaveChanges dentro de laço: uma ida ao banco e uma transação por item.",
+          "fix": "Chame uma vez depois do laço ou use ExecuteUpdate.",
+          "file": "src/Orders.Batch/Closing.cs",
+          "line": 15,
+          "tool": "LinqContraband LC010",
+          "link": "https://georgepwall1991.github.io/LinqContraband/LC010_SaveChangesInLoop.html"
+        }
+      ],
+      "source": "src/Orders.Batch/Closing.cs:15",
+      "detail": "db.SaveChangesAsync()",
+      "tables": null,
+      "route": null
+    },
+    {
+      "id": "q:src/Orders.Batch/Closing.cs:18:576:",
+      "type": "dbquery",
+      "name": "Closing.Main: Customer",
+      "config": {
+        "op": "read",
+        "rows": 1200000,
+        "access": "seek",
+        "joins": 0,
+        "cartesian": 1,
+        "returned": 1,
+        "tracking": true,
+        "rowKB": 0.13,
+        "executions": 10,
+        "parallelRuns": true
+      },
+      "findings": [
+        {
+          "rule": "ef-parallel",
+          "severity": "alta",
+          "message": "Consultas em paralelo no mesmo escopo: DbContext não é thread-safe e lança exceção.",
+          "fix": "Use IDbContextFactory por tarefa ou uma única query.",
+          "file": "src/Orders.Batch/Closing.cs",
+          "line": 18,
+          "tool": null,
+          "link": null
+        },
+        {
+          "rule": "LC009",
+          "severity": "baixa",
+          "message": "Leitura sem AsNoTracking().",
+          "fix": "Method 'Main' appears to be read-only but returns tracked entities. Use AsNoTracking() to avoid tracking overhead.",
+          "file": "src/Orders.Batch/Closing.cs",
+          "line": 18,
+          "tool": "LinqContraband LC009",
+          "link": "https://georgepwall1991.github.io/LinqContraband/LC009_MissingAsNoTracking.html"
+        }
+      ],
+      "source": "src/Orders.Batch/Closing.cs:18",
+      "detail": "db.Customers.FirstAsync(c => c.Id == o.Customer…",
+      "tables": [
+        "Customers"
+      ],
+      "route": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "ep:GET /api/customers",
+      "to": "q:src/Orders.Api/Features/CustomersController.cs:14:400:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Api/Features/CustomersController.cs:14:400:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "ep:GET /api/customers/{id:int}",
+      "to": "q:src/Orders.Api/Features/CustomersController.cs:19:610:",
+      "ratio": 20,
+      "async": false,
+      "why": "cache miss"
+    },
+    {
+      "from": "q:src/Orders.Api/Features/CustomersController.cs:19:610:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "ep:GET /api/customers/{id:int}",
+      "to": "cache:memorycache",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "ep:GET /api/customers/by-email",
+      "to": "q:src/Orders.Api/Features/CustomersController.cs:24:824:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Api/Features/CustomersController.cs:24:824:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "ep:GET /orders/{id:int}",
+      "to": "uc:Orders.Api.Features.GetOrderHandler",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.GetOrderHandler",
+      "to": "cache:redis",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Api/Infra/Data.cs:50:2278:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.GetOrderHandler",
+      "to": "q:src/Orders.Api/Infra/Data.cs:50:2278:",
+      "ratio": 20,
+      "async": false,
+      "why": "cache miss"
+    },
+    {
+      "from": "ep:GET /orders",
+      "to": "uc:Orders.Api.Features.SearchOrdersHandler",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Api/Infra/Data.cs:56:2658:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.SearchOrdersHandler",
+      "to": "q:src/Orders.Api/Infra/Data.cs:56:2658:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.SearchOrdersHandler",
+      "to": "q:src/Orders.Api/Features/SearchOrders.cs:19:713:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Api/Features/SearchOrders.cs:19:713:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.SearchOrdersHandler",
+      "to": "http:IPricingApi.GetQuoteAsync@src/Orders.Api/Features/SearchOrders.cs:20",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "http:IPricingApi.GetQuoteAsync@src/Orders.Api/Features/SearchOrders.cs:20",
+      "to": "ext:IPricingApi",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.SearchOrdersHandler",
+      "to": "q:src/Orders.Api/Features/SearchOrders.cs:21:919:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Api/Features/SearchOrders.cs:21:919:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "ep:GET /orders/report",
+      "to": "uc:Orders.Api.Features.ReportHandler",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.ReportHandler",
+      "to": "q:src/Orders.Api/Features/SearchOrders.cs:40:1663:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Api/Features/SearchOrders.cs:40:1663:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "ep:POST /orders",
+      "to": "uc:Orders.Api.Features.CreateOrderUseCase",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "http:FraudClient.CheckAsync",
+      "to": "ext:FraudClient",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.CreateOrderUseCase",
+      "to": "http:FraudClient.CheckAsync",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.CreateOrderUseCase",
+      "to": "http:IPricingApi.GetQuoteAsync",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "http:IPricingApi.GetQuoteAsync",
+      "to": "ext:IPricingApi",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.CreateOrderUseCase",
+      "to": "q:src/Orders.Api/Features/CreateOrder.cs:27:960:",
+      "ratio": 50,
+      "async": false,
+      "why": "case true"
+    },
+    {
+      "from": "q:src/Orders.Api/Features/CreateOrder.cs:27:960:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.CreateOrderUseCase",
+      "to": "q:src/Orders.Api/Features/CreateOrder.cs:30:1093:",
+      "ratio": 50,
+      "async": false,
+      "why": "default"
+    },
+    {
+      "from": "q:src/Orders.Api/Features/CreateOrder.cs:30:1093:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.CreateOrderUseCase",
+      "to": "q:src/Orders.Api/Features/CreateOrder.cs:35:1231:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Api/Features/CreateOrder.cs:35:1231:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.CreateOrderUseCase",
+      "to": "mq:OrderCreated",
+      "ratio": 100,
+      "async": true,
+      "why": null
+    },
+    {
+      "from": "ep:POST /orders/{id:int}/approve",
+      "to": "uc:Orders.Api.Features.ApproveOrderUseCase",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.ApproveOrderUseCase",
+      "to": "q:src/Orders.Api/Features/ChangeOrder.cs:12:438:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Api/Features/ChangeOrder.cs:12:438:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.ApproveOrderUseCase",
+      "to": "q:src/Orders.Api/Features/ChangeOrder.cs:14:530:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Api/Features/ChangeOrder.cs:14:530:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.ApproveOrderUseCase",
+      "to": "q:src/Orders.Api/Features/ChangeOrder.cs:15:569:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Api/Features/ChangeOrder.cs:15:569:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "ep:POST /orders/{id:int}/cancel",
+      "to": "uc:Orders.Api.Features.CancelOrderUseCase",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.CancelOrderUseCase",
+      "to": "q:src/Orders.Api/Features/ChangeOrder.cs:25:959:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Api/Features/ChangeOrder.cs:25:959:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "uc:Orders.Api.Features.CancelOrderUseCase",
+      "to": "q:src/Orders.Api/Features/ChangeOrder.cs:26:1034:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Api/Features/ChangeOrder.cs:26:1034:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "mq:OrderCreated",
+      "to": "ep:Consumir OrderCreated",
+      "ratio": 100,
+      "async": true,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Api/Infra/Data.cs:59:2731:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "ep:Consumir OrderCreated",
+      "to": "q:src/Orders.Api/Infra/Data.cs:59:2731:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "ep:Orders.Batch (job)",
+      "to": "q:src/Orders.Batch/Closing.cs:11:288:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Batch/Closing.cs:11:288:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "ep:Orders.Batch (job)",
+      "to": "q:src/Orders.Batch/Closing.cs:15:445:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Batch/Closing.cs:15:445:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "ep:Orders.Batch (job)",
+      "to": "q:src/Orders.Batch/Closing.cs:18:576:",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    },
+    {
+      "from": "q:src/Orders.Batch/Closing.cs:18:576:",
+      "to": "db:OrdersDbContext",
+      "ratio": 100,
+      "async": false,
+      "why": null
+    }
+  ],
+  "unreached": [
+    {
+      "rule": "VSTHRD103",
+      "severity": "media",
+      "message": "Versão síncrona chamada dentro de método assíncrono.",
+      "fix": "Add synchronously blocks. Await AddAsync instead.",
+      "file": "src/Orders.Api/Infra/Data.cs",
+      "line": 61,
+      "tool": "VS Threading Analyzers VSTHRD103",
+      "link": "https://microsoft.github.io/vs-threading/analyzers/VSTHRD103.html"
+    }
+  ]
+}

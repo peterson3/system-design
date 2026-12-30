@@ -1,0 +1,24 @@
+import { PAGE, launch, ok } from './browser.mjs';
+const { b, p, errs, act, save } = await launch(1440, 850);
+import fs from 'fs';
+await p.goto(PAGE);
+await p.screenshot({ path: '0-vazio.png' });
+ok('59 componentes na paleta', await p.locator('[data-type]').count() === 59);
+await p.fill('#comp-search', 'sql server'); ok('busca', await p.locator('[data-type]').count() === 1);
+await p.locator('[data-type=sqlserver]').dragTo(p.locator('#canvas'), { targetPosition: { x: 500, y: 300 } });
+await p.fill('#comp-search', 'api server'); await p.locator('[data-type=apiserver]').dragTo(p.locator('#canvas'), { targetPosition: { x: 260, y: 150 } });
+ok('dois cartões, conexão automática', await p.locator('[data-comp]').count() === 2 && await p.locator('[data-edge]').count() === 2);
+await p.click('[data-comp] >> text=SQL Server'); await p.screenshot({ path: '1-sqlserver.png' });
+ok('commit só aparece com réplicas', !(await p.locator('#p-commit').count()));
+await p.fill('#p-replicas', '2'); await p.keyboard.press('Tab'); ok('commit apareceu', await p.locator('#p-commit').count() === 1);
+await p.fill('#p-cores', '9999'); await p.keyboard.press('Tab'); ok('limite aplicado', await p.inputValue('#p-cores') === '256');
+await p.fill('#p-name', '<img src=x onerror=alert(1)>'); await p.keyboard.press('Tab'); ok('nome escapado', await p.locator('.pc-name img').count() === 0);
+// conectar manual: Internet -> SQL
+const port = await p.locator('#entry-point .port').boundingBox(), t = await p.locator('[data-comp]').first().boundingBox();
+await p.mouse.move(port.x + 8, port.y + 8); await p.mouse.down(); await p.mouse.move(t.x + 60, t.y + 40, { steps: 5 }); await p.mouse.up();
+ok('conexão manual desliga auto', await p.locator('[data-edge]').count() === 3 && !(await p.locator('#btn-auto.on').count()));
+ok('painel da conexão', await p.locator('#e-ratio').count() === 1);
+await p.fill('#e-ratio', '40'); await p.keyboard.press('Tab'); ok('rótulo', (await p.locator('.edge-label').allTextContents()).includes('40%'));
+await p.locator('#right-title').click(); await p.keyboard.press('Delete'); ok('Delete remove conexão', await p.locator('[data-edge]').count() === 2);
+ok('sem erros no console', !errs.length, errs.join(' | '));
+await b.close();

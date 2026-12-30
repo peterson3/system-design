@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+spec:
+  replicas: 4
+  template:
+    spec:
+      containers:
+        - name: orders
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+spec:
+  minReplicas: 4
+  maxReplicas: 12
+  metrics:
+    - resource: { name: cpu, target: { averageUtilization: 70 } }

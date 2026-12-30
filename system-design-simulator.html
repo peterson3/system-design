@@ -1,0 +1,2506 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SysDesign Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0a0c10;
+  --surface: #111318;
+  --surface2: #181c24;
+  --border: #1e2330;
+  --border2: #252d3d;
+  --accent: #00d4ff;
+  --accent2: #7c3aed;
+  --accent3: #10b981;
+  --danger: #ef4444;
+  --warn: #f59e0b;
+  --text: #e2e8f0;
+  --text2: #64748b;
+  --text3: #94a3b8;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Syne', sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── TOPBAR ── */
+.topbar {
+  height: 52px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 20px;
+  flex-shrink: 0;
+  z-index: 100;
+}
+
+.logo {
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.logo .dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; animation: pulse 2s infinite; }
+
+.param-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 10px;
+}
+.param-label { font-size: 10px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; }
+.param-val {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  background: transparent;
+  border: none;
+  outline: none;
+  width: 52px;
+  color: var(--accent);
+  font-family: var(--mono);
+}
+.param-unit { font-size: 10px; color: var(--text2); }
+
+.btn {
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: none;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  transition: all 0.15s;
+}
+.btn-primary { background: var(--accent); color: #000; }
+.btn-primary:hover { background: #33dcff; }
+.btn-danger { background: #1a0a0a; color: var(--danger); border: 1px solid var(--danger); }
+.btn-danger:hover { background: var(--danger); color: #fff; }
+.btn-ghost { background: transparent; color: var(--text3); border: 1px solid var(--border); }
+.btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+.spacer { flex: 1; }
+
+.metric-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 4px 10px;
+  font-size: 11px;
+}
+.metric-pill .val { color: var(--accent3); font-weight: 600; }
+.metric-pill.warn .val { color: var(--warn); }
+.metric-pill.danger .val { color: var(--danger); }
+
+/* ── MAIN LAYOUT ── */
+.main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ── LEFT SIDEBAR ── */
+.sidebar-left {
+  width: 220px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow-y: auto;
+}
+
+.sidebar-section {
+  padding: 10px 12px 4px;
+  font-size: 9px;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  border-bottom: 1px solid var(--border);
+}
+
+.component-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  cursor: grab;
+  border-bottom: 1px solid #0d1117;
+  transition: background 0.1s;
+  user-select: none;
+}
+.component-item:hover { background: var(--surface2); }
+.component-item:active { cursor: grabbing; }
+
+.comp-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.comp-info { flex: 1; min-width: 0; }
+.comp-name { font-size: 11px; font-weight: 600; color: var(--text); }
+.comp-desc { font-size: 9px; color: var(--text2); margin-top: 1px; }
+
+/* Component type colors */
+.c-cdn    { background: #0a1628; border: 1px solid #1e3a5f; }
+.c-gw     { background: #0d1a0d; border: 1px solid #1a3a1a; }
+.c-lb     { background: #1a0d00; border: 1px solid #3d2200; }
+.c-api    { background: #0d0d1a; border: 1px solid #1a1a3d; }
+.c-srv    { background: #1a0a00; border: 1px solid #3d1a00; }
+.c-cache  { background: #0a0a00; border: 1px solid #3a3a00; }
+.c-db     { background: #0a0014; border: 1px solid #200040; }
+.c-queue  { background: #001414; border: 1px solid #003a3a; }
+.c-ob     { background: #140014; border: 1px solid #3a003a; }
+.c-auth   { background: #001400; border: 1px solid #003a00; }
+
+/* ── CANVAS ── */
+.canvas-area {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.canvas-hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: var(--text2);
+  pointer-events: none;
+}
+.canvas-hint .big { font-family: var(--sans); font-size: 22px; font-weight: 700; color: var(--border2); }
+.canvas-hint .small { font-size: 11px; margin-top: 6px; }
+
+/* ── PLACED COMPONENTS ── */
+.placed-comp {
+  position: absolute;
+  min-width: 120px;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: move;
+  user-select: none;
+  transition: box-shadow 0.2s, border-color 0.2s;
+  z-index: 10;
+}
+.placed-comp:hover { border-color: var(--accent); box-shadow: 0 0 20px rgba(0,212,255,0.1); }
+.placed-comp.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(0,212,255,0.3), 0 0 20px rgba(0,212,255,0.15); }
+.placed-comp.overloaded { border-color: var(--danger); box-shadow: 0 0 20px rgba(239,68,68,0.2); animation: shake 0.3s; }
+.placed-comp.warning { border-color: var(--warn); box-shadow: 0 0 20px rgba(245,158,11,0.15); }
+
+.pc-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.pc-icon { width: 26px; height: 26px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; }
+.pc-name { font-size: 11px; font-weight: 600; }
+.pc-metrics { display: flex; flex-direction: column; gap: 2px; }
+.pc-metric { display: flex; justify-content: space-between; font-size: 9px; color: var(--text2); }
+.pc-metric .v { color: var(--accent3); font-weight: 600; }
+.pc-metric .v.warn { color: var(--warn); }
+.pc-metric .v.crit { color: var(--danger); }
+.pc-bar { height: 3px; background: var(--border); border-radius: 2px; margin-top: 4px; overflow: hidden; }
+.pc-bar-fill { height: 100%; border-radius: 2px; transition: width 0.5s, background 0.5s; }
+
+.delete-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text2);
+  font-size: 10px;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.placed-comp:hover .delete-btn { display: flex; }
+.delete-btn:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+/* ── REQUEST BALLS ── */
+.req-ball {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 50;
+}
+
+/* ── SVG ARROWS ── */
+#arrows-svg {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* ── RIGHT SIDEBAR ── */
+.sidebar-right {
+  width: 260px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow-y: auto;
+}
+
+.right-panel-title {
+  padding: 14px 14px 10px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text3);
+  border-bottom: 1px solid var(--border);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.config-group { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.config-group-title { font-size: 9px; color: var(--text2); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+.config-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.config-row label { font-size: 11px; color: var(--text3); }
+.config-input {
+  width: 80px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 7px;
+  font-size: 11px;
+  color: var(--accent);
+  font-family: var(--mono);
+  outline: none;
+  text-align: right;
+}
+.config-input:focus { border-color: var(--accent); }
+.config-select {
+  width: 100px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 7px;
+  font-size: 10px;
+  color: var(--accent);
+  font-family: var(--mono);
+  outline: none;
+}
+
+.slider-row { margin-bottom: 8px; }
+.slider-row .sl-header { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.slider-row .sl-label { font-size: 11px; color: var(--text3); }
+.slider-row .sl-val { font-size: 11px; color: var(--accent); font-weight: 600; }
+input[type=range] {
+  width: 100%;
+  -webkit-appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border2);
+  outline: none;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+/* Global Metrics panel */
+.metrics-panel { padding: 12px 14px; }
+.metric-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.metric-name { font-size: 10px; color: var(--text2); }
+.metric-value { font-size: 13px; font-weight: 700; }
+.metric-value.good { color: var(--accent3); }
+.metric-value.ok { color: var(--accent); }
+.metric-value.warn { color: var(--warn); }
+.metric-value.bad { color: var(--danger); }
+
+.gauge { height: 4px; background: var(--border); border-radius: 2px; margin-bottom: 12px; overflow: hidden; }
+.gauge-fill { height: 100%; border-radius: 2px; transition: width 0.6s, background 0.6s; }
+
+/* ── STATUS BAR ── */
+.statusbar {
+  height: 26px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 16px;
+  font-size: 10px;
+  color: var(--text2);
+  flex-shrink: 0;
+}
+.status-item { display: flex; align-items: center; gap: 5px; }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; }
+.status-dot.green { background: var(--accent3); box-shadow: 0 0 6px var(--accent3); }
+.status-dot.yellow { background: var(--warn); }
+.status-dot.red { background: var(--danger); animation: blink 1s infinite; }
+
+/* ── ANIMATIONS ── */
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+@keyframes shake {
+  0%,100%{transform:translateX(0)}
+  25%{transform:translateX(-3px)}
+  75%{transform:translateX(3px)}
+}
+@keyframes float-in {
+  from { opacity:0; transform:scale(0.5); }
+  to   { opacity:1; transform:scale(1); }
+}
+
+/* Tooltip */
+.tooltip {
+  position: fixed;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 10px;
+  color: var(--text);
+  pointer-events: none;
+  z-index: 999;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+/* burst effect */
+.burst {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: burst-anim 0.5s ease-out forwards;
+  z-index: 60;
+}
+@keyframes burst-anim {
+  0% { transform: scale(0); opacity: 0.8; }
+  100% { transform: scale(3); opacity: 0; }
+}
+
+/* mode indicator */
+.mode-badge {
+  font-size: 9px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.mode-badge.running { background: rgba(16,185,129,0.15); color: var(--accent3); border: 1px solid var(--accent3); }
+.mode-badge.stopped { background: rgba(100,116,139,0.1); color: var(--text2); border: 1px solid var(--border); }
+.mode-badge.burst { background: rgba(239,68,68,0.15); color: var(--danger); border: 1px solid var(--danger); animation: blink 0.5s infinite; }
+
+/* ── EXPORT MODAL ── */
+.export-modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+  backdrop-filter: blur(4px);
+  animation: fadein 0.2s;
+}
+@keyframes fadein { from{opacity:0} to{opacity:1} }
+
+.export-modal {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 14px;
+  width: 480px;
+  max-width: 95vw;
+  padding: 28px;
+  position: relative;
+  box-shadow: 0 24px 80px rgba(0,0,0,0.6);
+}
+.export-modal h2 {
+  font-family: var(--sans);
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.export-modal .subtitle {
+  font-size: 11px;
+  color: var(--text2);
+  margin-bottom: 22px;
+  line-height: 1.5;
+}
+.export-close {
+  position: absolute; top: 16px; right: 16px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 6px; width: 28px; height: 28px;
+  color: var(--text2); font-size: 14px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.export-close:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+.export-tabs {
+  display: flex; gap: 4px; margin-bottom: 20px;
+  background: var(--bg); border-radius: 8px; padding: 4px;
+}
+.export-tab {
+  flex: 1; padding: 8px; border-radius: 6px; border: none;
+  font-family: var(--mono); font-size: 11px; font-weight: 600;
+  cursor: pointer; transition: all 0.15s;
+  background: transparent; color: var(--text2);
+  letter-spacing: 0.3px;
+}
+.export-tab.active { background: var(--surface2); color: var(--accent); border: 1px solid var(--border2); }
+.export-tab:hover:not(.active) { color: var(--text3); }
+
+.export-section { display: none; }
+.export-section.active { display: block; }
+
+.export-option-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 0; border-bottom: 1px solid var(--border);
+}
+.export-option-row:last-child { border-bottom: none; }
+.export-opt-label { font-size: 11px; color: var(--text3); }
+.export-opt-val {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 5px; padding: 4px 8px;
+  font-size: 11px; color: var(--accent);
+  font-family: var(--mono); outline: none;
+}
+.export-opt-val:focus { border-color: var(--accent); }
+
+.export-preview {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  height: 140px;
+  display: flex; align-items: center; justify-content: center;
+  margin: 16px 0;
+  overflow: hidden;
+  position: relative;
+}
+.export-preview canvas, .export-preview img {
+  max-width: 100%; max-height: 100%;
+  object-fit: contain; border-radius: 4px;
+}
+.export-preview-label {
+  position: absolute; bottom: 6px; right: 8px;
+  font-size: 9px; color: var(--text2);
+}
+
+.export-progress {
+  height: 4px; background: var(--border); border-radius: 2px; margin: 12px 0; overflow: hidden;
+}
+.export-progress-fill {
+  height: 100%; border-radius: 2px; background: var(--accent);
+  width: 0%; transition: width 0.3s;
+}
+
+.export-status {
+  font-size: 10px; color: var(--text2); text-align: center;
+  min-height: 16px; margin-bottom: 12px;
+}
+.export-status.ok { color: var(--accent3); }
+.export-status.err { color: var(--danger); }
+
+.export-actions { display: flex; gap: 8px; margin-top: 4px; }
+.export-actions .btn { flex: 1; padding: 10px; font-size: 12px; }
+
+/* Manim code preview */
+.manim-code-wrap {
+  position: relative;
+  background: #050810;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 12px 0;
+  max-height: 260px;
+  overflow: auto;
+}
+.manim-code-wrap pre {
+  margin: 0; padding: 14px;
+  font-family: var(--mono); font-size: 10px;
+  color: #c9d1d9; line-height: 1.55;
+  white-space: pre; tab-size: 4;
+}
+.manim-code-wrap .copy-float {
+  position: sticky; top: 6px; float: right;
+  margin: 6px 6px 0 0;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 4px; padding: 3px 8px;
+  font-size: 9px; color: var(--text3); cursor: pointer;
+  font-family: var(--mono); z-index: 2;
+}
+.manim-code-wrap .copy-float:hover { background: var(--accent); color: #000; }
+
+.manim-opt-group { display: flex; flex-direction: column; gap: 0; }
+
+/* GIF recording ring */
+.rec-ring {
+  position: fixed;
+  top: 8px; left: 50%; transform: translateX(-50%);
+  background: rgba(239,68,68,0.9);
+  color: #fff; font-family: var(--mono); font-size: 11px; font-weight: 600;
+  padding: 5px 14px; border-radius: 20px; z-index: 2000;
+  display: none; align-items: center; gap: 8px;
+  box-shadow: 0 4px 20px rgba(239,68,68,0.5);
+}
+.rec-ring.visible { display: flex; }
+.rec-dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: blink 0.7s infinite; }
+
+.btn-export { background: #0a1628; color: var(--accent); border: 1px solid var(--accent); }
+.btn-export:hover { background: var(--accent); color: #000; }
+
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo"><div class="dot"></div>SysDesign.sim</div>
+
+  <div class="param-group">
+    <span class="param-label">req/s</span>
+    <input class="param-val" id="rps-input" type="number" value="100" min="1" max="100000">
+    <span class="param-unit">rps</span>
+  </div>
+
+  <div class="param-group">
+    <span class="param-label">Usuários</span>
+    <input class="param-val" id="users-input" type="number" value="1000" min="1">
+    <span class="param-unit">DAU</span>
+  </div>
+
+  <div class="param-group">
+    <span class="param-label">Rajada</span>
+    <input class="param-val" id="burst-input" type="number" value="5" min="1" max="100" style="width:40px">
+    <span class="param-unit">×</span>
+  </div>
+
+  <div class="param-group">
+    <span class="param-label">P99 target</span>
+    <input class="param-val" id="p99-input" type="number" value="200" style="width:52px">
+    <span class="param-unit">ms</span>
+  </div>
+
+  <div class="spacer"></div>
+
+  <div class="metric-pill" id="pill-latency">
+    <span>P99</span><span class="val" id="live-p99">—</span>
+  </div>
+  <div class="metric-pill" id="pill-error">
+    <span>Erro</span><span class="val" id="live-err">0%</span>
+  </div>
+  <div class="metric-pill">
+    <span>Throughput</span><span class="val" id="live-tput">—</span>
+  </div>
+
+  <span id="mode-badge" class="mode-badge stopped">Parado</span>
+
+  <button class="btn btn-primary" id="btn-run" onclick="toggleSim()">▶ Simular</button>
+  <button class="btn btn-danger" id="btn-burst" onclick="triggerBurst()">⚡ Rajada</button>
+  <button class="btn btn-export" onclick="openExportModal()">📷 Exportar</button>
+  <button class="btn btn-ghost" onclick="clearCanvas()">Limpar</button>
+</div>
+
+<div class="main">
+
+  <!-- LEFT SIDEBAR -->
+  <div class="sidebar-left">
+    <div class="sidebar-section">Entrada / Rede</div>
+
+    <div class="component-item" draggable="true" data-type="cdn" data-name="CDN" data-icon="🌐">
+      <div class="comp-icon c-cdn">🌐</div>
+      <div class="comp-info">
+        <div class="comp-name">CDN</div>
+        <div class="comp-desc">Cache de borda global</div>
+      </div>
+    </div>
+
+    <div class="component-item" draggable="true" data-type="apigateway" data-name="API Gateway" data-icon="🔀">
+      <div class="comp-icon c-gw">🔀</div>
+      <div class="comp-info">
+        <div class="comp-name">API Gateway</div>
+        <div class="comp-desc">Roteamento, rate-limit</div>
+      </div>
+    </div>
+
+    <div class="component-item" draggable="true" data-type="lb" data-name="Load Balancer" data-icon="⚖️">
+      <div class="comp-icon c-lb">⚖️</div>
+      <div class="comp-info">
+        <div class="comp-name">Load Balancer</div>
+        <div class="comp-desc">Round-robin / least-conn</div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">Processamento</div>
+
+    <div class="component-item" draggable="true" data-type="apiserver" data-name="API Server" data-icon="⚙️">
+      <div class="comp-icon c-api">⚙️</div>
+      <div class="comp-info">
+        <div class="comp-name">API Server</div>
+        <div class="comp-desc">REST / gRPC</div>
+      </div>
+    </div>
+
+    <div class="component-item" draggable="true" data-type="worker" data-name="Worker" data-icon="🔧">
+      <div class="comp-icon c-srv">🔧</div>
+      <div class="comp-info">
+        <div class="comp-name">Worker</div>
+        <div class="comp-desc">Processamento async</div>
+      </div>
+    </div>
+
+    <div class="component-item" draggable="true" data-type="serverless" data-name="Serverless" data-icon="λ">
+      <div class="comp-icon c-api">λ</div>
+      <div class="comp-info">
+        <div class="comp-name">Serverless Fn</div>
+        <div class="comp-desc">Auto-scale instantâneo</div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">Cache & Filas</div>
+
+    <div class="component-item" draggable="true" data-type="redis" data-name="Redis" data-icon="💾">
+      <div class="comp-icon c-cache">💾</div>
+      <div class="comp-info">
+        <div class="comp-name">Redis / Cache</div>
+        <div class="comp-desc">In-memory, TTL</div>
+      </div>
+    </div>
+
+    <div class="component-item" draggable="true" data-type="queue" data-name="Message Queue" data-icon="📨">
+      <div class="comp-icon c-queue">📨</div>
+      <div class="comp-info">
+        <div class="comp-name">Message Queue</div>
+        <div class="comp-desc">Kafka / RabbitMQ / SQS</div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">Dados</div>
+
+    <div class="component-item" draggable="true" data-type="postgres" data-name="PostgreSQL" data-icon="🐘">
+      <div class="comp-icon c-db">🐘</div>
+      <div class="comp-info">
+        <div class="comp-name">PostgreSQL</div>
+        <div class="comp-desc">RDBMS transacional</div>
+      </div>
+    </div>
+
+    <div class="component-item" draggable="true" data-type="nosql" data-name="NoSQL" data-icon="🍃">
+      <div class="comp-icon c-db">🍃</div>
+      <div class="comp-info">
+        <div class="comp-name">NoSQL / DynamoDB</div>
+        <div class="comp-desc">Chave-valor, alta escala</div>
+      </div>
+    </div>
+
+    <div class="component-item" draggable="true" data-type="s3" data-name="Object Store" data-icon="🪣">
+      <div class="comp-icon c-db">🪣</div>
+      <div class="comp-info">
+        <div class="comp-name">Object Store</div>
+        <div class="comp-desc">S3 / GCS, blobs</div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">Segurança & Obs.</div>
+
+    <div class="component-item" draggable="true" data-type="auth" data-name="Auth Service" data-icon="🔑">
+      <div class="comp-icon c-auth">🔑</div>
+      <div class="comp-info">
+        <div class="comp-name">Auth / OAuth</div>
+        <div class="comp-desc">JWT, SSO, RBAC</div>
+      </div>
+    </div>
+
+    <div class="component-item" draggable="true" data-type="observability" data-name="Observabilidade" data-icon="📊">
+      <div class="comp-icon c-ob">📊</div>
+      <div class="comp-info">
+        <div class="comp-name">Observabilidade</div>
+        <div class="comp-desc">Metrics, logs, traces</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CANVAS -->
+  <div class="canvas-area" id="canvas">
+    <svg id="arrows-svg"></svg>
+
+    <div class="canvas-hint" id="canvas-hint">
+      <div class="big">Arraste componentes aqui</div>
+      <div class="small">Monte sua arquitetura e clique em ▶ Simular</div>
+    </div>
+
+    <!-- ENTRY POINT (Internet) -->
+    <div class="placed-comp" id="entry-point" style="left:20px;top:50%;transform:translateY(-50%);cursor:default;min-width:90px;" title="Ponto de entrada — Internet">
+      <div class="pc-header">
+        <div class="pc-icon" style="background:#0a1020;border:1px solid #1e3a5f;font-size:18px;">🌍</div>
+        <div class="pc-name" style="font-size:10px;color:var(--text2)">Internet</div>
+      </div>
+      <div style="font-size:9px;color:var(--text2);text-align:center;" id="entry-rps">—</div>
+    </div>
+  </div>
+
+  <!-- RIGHT SIDEBAR -->
+  <div class="sidebar-right">
+    <div class="right-panel-title" id="right-title">Configurações</div>
+
+    <div id="global-panel">
+      <div class="config-group">
+        <div class="config-group-title">Carga Global</div>
+
+        <div class="slider-row">
+          <div class="sl-header">
+            <span class="sl-label">Requests/s</span>
+            <span class="sl-val" id="sl-rps-val">100</span>
+          </div>
+          <input type="range" min="1" max="10000" value="100" id="sl-rps" oninput="syncParam('rps',this.value)">
+        </div>
+
+        <div class="slider-row">
+          <div class="sl-header">
+            <span class="sl-label">Usuários simultâneos</span>
+            <span class="sl-val" id="sl-users-val">1000</span>
+          </div>
+          <input type="range" min="1" max="1000000" value="1000" id="sl-users" oninput="syncParam('users',this.value)">
+        </div>
+
+        <div class="slider-row">
+          <div class="sl-header">
+            <span class="sl-label">Mult. de rajada</span>
+            <span class="sl-val" id="sl-burst-val">5×</span>
+          </div>
+          <input type="range" min="1" max="50" value="5" id="sl-burst" oninput="syncParam('burst',this.value)">
+        </div>
+      </div>
+
+      <div class="config-group">
+        <div class="config-group-title">SLOs & Requisitos</div>
+        <div class="config-row">
+          <label>Disponibilidade</label>
+          <select class="config-select">
+            <option>99.9% (3 nines)</option>
+            <option selected>99.95%</option>
+            <option>99.99% (4 nines)</option>
+            <option>99.999% (5 nines)</option>
+          </select>
+        </div>
+        <div class="config-row">
+          <label>P99 latência</label>
+          <input class="config-input" type="number" value="200" id="slo-p99"> ms
+        </div>
+        <div class="config-row">
+          <label>Erro tolerado</label>
+          <input class="config-input" type="number" value="0.1"> %
+        </div>
+      </div>
+
+      <div class="config-group">
+        <div class="config-group-title">Métricas ao vivo</div>
+        <div class="metrics-panel" id="metrics-panel">
+
+          <div class="metric-row">
+            <span class="metric-name">Throughput</span>
+            <span class="metric-value ok" id="m-throughput">—</span>
+          </div>
+          <div class="gauge"><div class="gauge-fill" id="g-throughput" style="width:0%;background:var(--accent)"></div></div>
+
+          <div class="metric-row">
+            <span class="metric-name">Latência P99</span>
+            <span class="metric-value good" id="m-p99">—</span>
+          </div>
+          <div class="gauge"><div class="gauge-fill" id="g-p99" style="width:0%;background:var(--accent3)"></div></div>
+
+          <div class="metric-row">
+            <span class="metric-name">Taxa de Erro</span>
+            <span class="metric-value good" id="m-err">0.00%</span>
+          </div>
+          <div class="gauge"><div class="gauge-fill" id="g-err" style="width:0%;background:var(--accent3)"></div></div>
+
+          <div class="metric-row">
+            <span class="metric-name">Carga do sistema</span>
+            <span class="metric-value good" id="m-load">0%</span>
+          </div>
+          <div class="gauge"><div class="gauge-fill" id="g-load" style="width:0%;background:var(--accent3)"></div></div>
+
+          <div class="metric-row">
+            <span class="metric-name">Componentes</span>
+            <span class="metric-value ok" id="m-comps">0</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-name">Cache hit rate</span>
+            <span class="metric-value ok" id="m-cache">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="config-group">
+        <div class="config-group-title">💡 Recomendações</div>
+        <div id="recommendations" style="font-size:10px;color:var(--text3);line-height:1.6;">
+          Adicione componentes ao canvas para receber sugestões de arquitetura.
+        </div>
+      </div>
+    </div>
+
+    <div id="comp-panel" style="display:none">
+      <!-- Filled dynamically when a component is selected -->
+    </div>
+  </div>
+
+</div>
+
+<!-- STATUS BAR -->
+<div class="statusbar">
+  <div class="status-item">
+    <div class="status-dot" id="sys-dot" style="background:var(--text2)"></div>
+    <span id="sys-status">Sistema parado</span>
+  </div>
+  <div class="status-item">⏱ Tick: <span id="tick-count">0</span></div>
+  <div class="status-item">🧩 Componentes: <span id="comp-count">0</span></div>
+  <div class="status-item">🔵 Requests ativos: <span id="active-reqs">0</span></div>
+  <div class="spacer"></div>
+  <div class="status-item" style="color:var(--text2)">Clique em componente para configurar · Arraste para mover</div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<!-- REC RING -->
+<div class="rec-ring" id="rec-ring">
+  <div class="rec-dot"></div>
+  <span id="rec-label">Gravando GIF… 0s</span>
+</div>
+
+<!-- EXPORT MODAL -->
+<div class="export-modal-overlay" id="export-overlay" style="display:none" onclick="if(event.target===this)closeExportModal()">
+  <div class="export-modal">
+    <button class="export-close" onclick="closeExportModal()">✕</button>
+    <h2>📷 Exportar Diagrama</h2>
+    <p class="subtitle">Capture seu diagrama como imagem estática ou GIF animado com os requests em movimento.</p>
+
+    <div class="export-tabs">
+      <button class="export-tab active" onclick="switchTab('png',this)">🖼 PNG</button>
+      <button class="export-tab" onclick="switchTab('gif',this)">🎬 GIF</button>
+      <button class="export-tab" onclick="switchTab('manim',this)">🎬 Manim</button>
+    </div>
+
+    <!-- PNG TAB -->
+    <div class="export-section active" id="tab-png">
+      <div class="export-option-row">
+        <span class="export-opt-label">Escala (DPR)</span>
+        <select class="export-opt-val" id="png-scale">
+          <option value="1">1× (normal)</option>
+          <option value="2" selected>2× (retina)</option>
+          <option value="3">3× (alta res)</option>
+        </select>
+      </div>
+      <div class="export-option-row">
+        <span class="export-opt-label">Região</span>
+        <select class="export-opt-val" id="png-region">
+          <option value="canvas">Só o canvas</option>
+          <option value="full">Tela inteira</option>
+        </select>
+      </div>
+      <div class="export-option-row">
+        <span class="export-opt-label">Fundo</span>
+        <select class="export-opt-val" id="png-bg">
+          <option value="#0a0c10">Escuro (original)</option>
+          <option value="#ffffff">Branco</option>
+          <option value="transparent">Transparente</option>
+        </select>
+      </div>
+      <div class="export-option-row">
+        <span class="export-opt-label">Requests</span>
+        <select class="export-opt-val" id="png-requests">
+          <option value="no">Sem animação</option>
+          <option value="yes" selected>Incluir requests (cena atual)</option>
+        </select>
+      </div>
+
+      <div class="export-preview" id="png-preview">
+        <span style="font-size:11px;color:var(--text2)">Clique em "Gerar Preview" para visualizar</span>
+        <span class="export-preview-label" id="png-dim"></span>
+      </div>
+
+      <div class="export-status" id="png-status"></div>
+      <div class="export-actions">
+        <button class="btn btn-ghost" onclick="generatePNGPreview()">👁 Preview</button>
+        <button class="btn btn-primary" onclick="downloadPNG()">⬇ Baixar PNG</button>
+      </div>
+    </div>
+
+    <!-- GIF TAB -->
+    <div class="export-section" id="tab-gif">
+      <div class="export-option-row">
+        <span class="export-opt-label">Duração</span>
+        <select class="export-opt-val" id="gif-duration">
+          <option value="3">3 segundos</option>
+          <option value="5" selected>5 segundos</option>
+          <option value="8">8 segundos</option>
+          <option value="10">10 segundos</option>
+        </select>
+      </div>
+      <div class="export-option-row">
+        <span class="export-opt-label">FPS</span>
+        <select class="export-opt-val" id="gif-fps">
+          <option value="8">8 fps (leve)</option>
+          <option value="12" selected>12 fps (padrão)</option>
+          <option value="20">20 fps (suave)</option>
+        </select>
+      </div>
+
+      <div class="export-preview" id="gif-preview">
+        <span style="font-size:11px;color:var(--text2)" id="gif-preview-label">O GIF aparecerá aqui após a gravação</span>
+      </div>
+
+      <div class="export-progress"><div class="export-progress-fill" id="gif-prog"></div></div>
+      <div class="export-status" id="gif-status">Configure e clique em "Gravar GIF"</div>
+
+      <div class="export-actions">
+        <button class="btn btn-danger" id="btn-gif-rec" onclick="startGIFRecording()">⏺ Gravar GIF</button>
+        <button class="btn btn-primary" id="btn-gif-dl" onclick="downloadGIF()" disabled style="opacity:0.4">⬇ Baixar GIF</button>
+      </div>
+    </div>
+
+    <!-- MANIM TAB -->
+    <div class="export-section" id="tab-manim">
+      <p style="font-size:10px;color:var(--text3);line-height:1.6;margin-bottom:12px;">
+        Gera um script Python para <b>Manim Community Edition</b> que recria sua arquitetura
+        com animações profissionais de requests, métricas e rajada — perfeito para vídeos e apresentações.
+      </p>
+
+      <div class="manim-opt-group">
+        <div class="export-option-row">
+          <span class="export-opt-label">Qualidade</span>
+          <select class="export-opt-val" id="manim-quality">
+            <option value="l">480p (rápido)</option>
+            <option value="m" selected>720p</option>
+            <option value="h">1080p</option>
+            <option value="k">4K</option>
+          </select>
+        </div>
+        <div class="export-option-row">
+          <span class="export-opt-label">Tema</span>
+          <select class="export-opt-val" id="manim-theme">
+            <option value="dark" selected>Escuro (original)</option>
+            <option value="light">Claro</option>
+          </select>
+        </div>
+        <div class="export-option-row">
+          <span class="export-opt-label">Animar requests</span>
+          <select class="export-opt-val" id="manim-requests">
+            <option value="yes" selected>Sim — com bolinhas</option>
+            <option value="no">Não — só diagrama</option>
+          </select>
+        </div>
+        <div class="export-option-row">
+          <span class="export-opt-label">Animar rajada</span>
+          <select class="export-opt-val" id="manim-burst">
+            <option value="yes" selected>Sim — cena de burst</option>
+            <option value="no">Não</option>
+          </select>
+        </div>
+        <div class="export-option-row">
+          <span class="export-opt-label">Mostrar métricas</span>
+          <select class="export-opt-val" id="manim-metrics">
+            <option value="yes" selected>Sim — RPS, latência, carga</option>
+            <option value="no">Não</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="manim-code-wrap" id="manim-code-wrap" style="display:none">
+        <button class="copy-float" onclick="copyManimCode()">📋 Copiar</button>
+        <pre id="manim-code-pre"></pre>
+      </div>
+
+      <div class="export-status" id="manim-status">Configure as opções e clique em "Gerar Código"</div>
+      <div class="export-actions">
+        <button class="btn btn-ghost" onclick="generateManimCode()">⚡ Gerar Código</button>
+        <button class="btn btn-primary" onclick="downloadManimCode()">⬇ Baixar .py</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────────────
+const state = {
+  running: false,
+  burstMode: false,
+  rps: 100,
+  users: 1000,
+  burstMult: 5,
+  tick: 0,
+  components: [],   // {id, type, name, icon, el, x, y, config, metrics}
+  balls: [],        // active request balls
+  selectedId: null,
+  nextId: 1,
+  simInterval: null,
+  burstTimeout: null,
+};
+
+// ─── COMPONENT DEFINITIONS ───────────────────────────────────────────────────
+const COMP_DEFS = {
+  cdn:          { color:'#0a1628', border:'#1e3a5f', capacity:50000, latency:5,   cacheHit:0.85, label:'CDN'          },
+  apigateway:   { color:'#0d1a0d', border:'#1a3a1a', capacity:10000, latency:10,  label:'API Gateway'   },
+  lb:           { color:'#1a0d00', border:'#3d2200', capacity:20000, latency:2,   label:'Load Balancer' },
+  apiserver:    { color:'#0d0d1a', border:'#1a1a3d', capacity:1000,  latency:50,  instances:1,   label:'API Server'    },
+  worker:       { color:'#1a0a00', border:'#3d1a00', capacity:500,   latency:200, label:'Worker'        },
+  serverless:   { color:'#0d0d1a', border:'#1a1a3d', capacity:99999, latency:80,  label:'Serverless'    },
+  redis:        { color:'#0a0a00', border:'#3a3a00', capacity:50000, latency:1,   cacheHit:0.9,  label:'Redis'         },
+  queue:        { color:'#001414', border:'#003a3a', capacity:99999, latency:0,   label:'Queue'         },
+  postgres:     { color:'#0a0014', border:'#200040', capacity:500,   latency:20,  label:'PostgreSQL'    },
+  nosql:        { color:'#0a0014', border:'#200040', capacity:5000,  latency:5,   label:'NoSQL'         },
+  s3:           { color:'#0a0014', border:'#200040', capacity:99999, latency:100, label:'Object Store'  },
+  auth:         { color:'#001400', border:'#003a00', capacity:2000,  latency:30,  label:'Auth'          },
+  observability:{ color:'#140014', border:'#3a003a', capacity:99999, latency:0,   label:'Observ.'       },
+};
+
+// ─── DRAG & DROP ─────────────────────────────────────────────────────────────
+document.querySelectorAll('.component-item[draggable]').forEach(item => {
+  item.addEventListener('dragstart', e => {
+    e.dataTransfer.setData('type', item.dataset.type);
+    e.dataTransfer.setData('name', item.dataset.name);
+    e.dataTransfer.setData('icon', item.dataset.icon);
+  });
+});
+
+const canvas = document.getElementById('canvas');
+canvas.addEventListener('dragover', e => e.preventDefault());
+canvas.addEventListener('drop', e => {
+  e.preventDefault();
+  const type = e.dataTransfer.getData('type');
+  const name = e.dataTransfer.getData('name');
+  const icon = e.dataTransfer.getData('icon');
+  if (!type) return;
+  const rect = canvas.getBoundingClientRect();
+  placeComponent(type, name, icon, e.clientX - rect.left - 60, e.clientY - rect.top - 40);
+});
+
+// ─── PLACE COMPONENT ─────────────────────────────────────────────────────────
+function placeComponent(type, name, icon, x, y) {
+  const def = COMP_DEFS[type] || {};
+  const id = state.nextId++;
+  const el = document.createElement('div');
+  el.className = 'placed-comp';
+  el.id = `comp-${id}`;
+  el.style.left = x + 'px';
+  el.style.top  = y + 'px';
+
+  const cap = def.capacity || 1000;
+  el.innerHTML = `
+    <button class="delete-btn" onclick="removeComp(${id},event)">✕</button>
+    <div class="pc-header">
+      <div class="pc-icon" style="background:${def.color};border:1px solid ${def.border}">${icon}</div>
+      <div>
+        <div class="pc-name">${name}</div>
+        <div style="font-size:9px;color:var(--text2)">${formatCap(cap)} cap/s</div>
+      </div>
+    </div>
+    <div class="pc-metrics">
+      <div class="pc-metric"><span>RPS</span><span class="v" id="m-rps-${id}">0</span></div>
+      <div class="pc-metric"><span>Latência</span><span class="v" id="m-lat-${id}">${def.latency||0}ms</span></div>
+      <div class="pc-metric"><span>Carga</span><span class="v" id="m-load-${id}">0%</span></div>
+    </div>
+    <div class="pc-bar"><div class="pc-bar-fill" id="bar-${id}" style="width:0%;background:var(--accent3)"></div></div>
+  `;
+
+  makeDraggable(el);
+  el.addEventListener('click', (e) => {
+    if (e.target.classList.contains('delete-btn')) return;
+    selectComp(id);
+  });
+
+  canvas.appendChild(el);
+  document.getElementById('canvas-hint').style.display = 'none';
+
+  const comp = {
+    id, type, name, icon, el,
+    x, y,
+    config: { capacity: cap, latency: def.latency||10, instances: def.instances||1, ...def },
+    metrics: { rps:0, load:0, latency:def.latency||10, errors:0 }
+  };
+  state.components.push(comp);
+  updateCompCount();
+  drawArrows();
+  updateRecommendations();
+  return comp;
+}
+
+function formatCap(n) {
+  if (n >= 99999) return '∞';
+  if (n >= 1000) return (n/1000).toFixed(0)+'k';
+  return n;
+}
+
+// ─── MAKE DRAGGABLE ──────────────────────────────────────────────────────────
+function makeDraggable(el) {
+  let ox, oy, ex, ey;
+  el.addEventListener('mousedown', e => {
+    if (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    ox = e.clientX; oy = e.clientY;
+    ex = parseInt(el.style.left); ey = parseInt(el.style.top);
+    const onMove = ev => {
+      el.style.left = (ex + ev.clientX - ox) + 'px';
+      el.style.top  = (ey + ev.clientY - oy) + 'px';
+      drawArrows();
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+}
+
+// ─── REMOVE COMPONENT ────────────────────────────────────────────────────────
+function removeComp(id, e) {
+  e && e.stopPropagation();
+  const idx = state.components.findIndex(c => c.id === id);
+  if (idx === -1) return;
+  state.components[idx].el.remove();
+  state.components.splice(idx, 1);
+  if (state.selectedId === id) deselectComp();
+  updateCompCount();
+  drawArrows();
+  updateRecommendations();
+  if (state.components.length === 0) document.getElementById('canvas-hint').style.display = '';
+}
+
+// ─── SELECT COMPONENT ────────────────────────────────────────────────────────
+function selectComp(id) {
+  state.components.forEach(c => c.el.classList.remove('selected'));
+  const comp = state.components.find(c => c.id === id);
+  if (!comp) return;
+  comp.el.classList.add('selected');
+  state.selectedId = id;
+  showCompPanel(comp);
+}
+function deselectComp() {
+  state.components.forEach(c => c.el.classList.remove('selected'));
+  state.selectedId = null;
+  document.getElementById('global-panel').style.display = '';
+  document.getElementById('comp-panel').style.display = 'none';
+  document.getElementById('right-title').textContent = 'Configurações';
+}
+
+function showCompPanel(comp) {
+  document.getElementById('global-panel').style.display = 'none';
+  const panel = document.getElementById('comp-panel');
+  panel.style.display = '';
+  document.getElementById('right-title').textContent = comp.name;
+
+  const def = COMP_DEFS[comp.type] || {};
+  panel.innerHTML = `
+    <div class="config-group">
+      <div class="config-group-title">⚙️ Configuração</div>
+      <div class="config-row">
+        <label>Capacidade (req/s)</label>
+        <input class="config-input" type="number" value="${comp.config.capacity}" onchange="updateConfig(${comp.id},'capacity',+this.value)">
+      </div>
+      <div class="config-row">
+        <label>Latência base (ms)</label>
+        <input class="config-input" type="number" value="${comp.config.latency}" onchange="updateConfig(${comp.id},'latency',+this.value)">
+      </div>
+      ${comp.type==='apiserver'||comp.type==='worker'?`
+      <div class="config-row">
+        <label>Instâncias</label>
+        <input class="config-input" type="number" value="${comp.config.instances||1}" min="1" max="100" onchange="updateConfig(${comp.id},'instances',+this.value)">
+      </div>`:``}
+      ${comp.type==='redis'?`
+      <div class="config-row">
+        <label>Cache Hit Rate</label>
+        <input class="config-input" type="number" value="${((comp.config.cacheHit||0.9)*100).toFixed(0)}" min="0" max="100" onchange="updateConfig(${comp.id},'cacheHit',this.value/100)">%
+      </div>`:``}
+      ${comp.type==='cdn'?`
+      <div class="config-row">
+        <label>Cache Hit Rate</label>
+        <input class="config-input" type="number" value="${((comp.config.cacheHit||0.85)*100).toFixed(0)}" min="0" max="100" onchange="updateConfig(${comp.id},'cacheHit',this.value/100)">%
+      </div>`:``}
+      ${comp.type==='apigateway'?`
+      <div class="config-row">
+        <label>Rate Limit (req/s)</label>
+        <input class="config-input" type="number" value="${comp.config.rateLimit||0}" onchange="updateConfig(${comp.id},'rateLimit',+this.value)">
+      </div>`:``}
+      ${comp.type==='lb'?`
+      <div class="config-row">
+        <label>Algoritmo</label>
+        <select class="config-select" onchange="updateConfig(${comp.id},'algo',this.value)">
+          <option value="rr">Round-Robin</option>
+          <option value="lc">Least Connections</option>
+          <option value="ip">IP Hash</option>
+        </select>
+      </div>`:``}
+    </div>
+    <div class="config-group">
+      <div class="config-group-title">📊 Métricas</div>
+      <div class="config-row"><span style="font-size:11px;color:var(--text3)">RPS atual</span><span class="metric-value ok" id="cp-rps">${comp.metrics.rps}</span></div>
+      <div class="config-row"><span style="font-size:11px;color:var(--text3)">Carga</span><span class="metric-value ok" id="cp-load">${comp.metrics.load.toFixed(0)}%</span></div>
+      <div class="config-row"><span style="font-size:11px;color:var(--text3)">Latência efetiva</span><span class="metric-value ok" id="cp-lat">${comp.metrics.latency}ms</span></div>
+    </div>
+    <div style="padding:10px 14px;">
+      <button class="btn btn-ghost" style="width:100%;font-size:11px" onclick="deselectComp()">← Voltar</button>
+      <button class="btn btn-danger" style="width:100%;font-size:11px;margin-top:6px" onclick="removeComp(${comp.id})">🗑 Remover componente</button>
+    </div>
+  `;
+}
+
+function updateConfig(id, key, val) {
+  const comp = state.components.find(c => c.id === id);
+  if (!comp) return;
+  comp.config[key] = val;
+  if (key === 'instances') {
+    comp.config.capacity = (COMP_DEFS[comp.type]?.capacity || 1000) * val;
+  }
+}
+
+// ─── ARROWS (SVG) ─────────────────────────────────────────────────────────────
+function drawArrows() {
+  const svg = document.getElementById('arrows-svg');
+  if (state.components.length === 0) { svg.innerHTML=''; return; }
+
+  const sorted = [...state.components].sort((a,b) => parseInt(a.el.style.left)-parseInt(b.el.style.left));
+  const entryEl = document.getElementById('entry-point');
+  const entryRect = { left: entryEl.offsetLeft + entryEl.offsetWidth, top: entryEl.offsetTop + entryEl.offsetHeight/2 };
+
+  let paths = '';
+  let allEls = [{ el: entryEl, right: entryEl.offsetLeft+entryEl.offsetWidth, cy: entryEl.offsetTop+entryEl.offsetHeight/2 }, ...sorted.map(c=>({ el:c.el, right: c.el.offsetLeft+c.el.offsetWidth, cy:c.el.offsetTop+c.el.offsetHeight/2 }))];
+
+  for (let i=0;i<allEls.length-1;i++) {
+    const from = allEls[i];
+    const to = allEls[i+1];
+    const x1 = from.right, y1 = from.cy;
+    const x2 = to.el.offsetLeft, y2 = to.cy;
+    const cx = (x1+x2)/2;
+    const color = state.running ? '#00d4ff44' : '#1e233088';
+    paths += `<path d="M${x1},${y1} C${cx},${y1} ${cx},${y2} ${x2},${y2}" stroke="${color}" stroke-width="2" fill="none" stroke-dasharray="${state.running?'6 4':'4 6'}" class="arrow-path"/>`;
+    // arrowhead
+    paths += `<polygon points="${x2},${y2} ${x2-8},${y2-4} ${x2-8},${y2+4}" fill="${color}"/>`;
+  }
+
+  svg.innerHTML = paths;
+
+  if (state.running) {
+    const style = document.createElement('style');
+    style.textContent = '@keyframes dash { to { stroke-dashoffset: -20; } } .arrow-path { animation: dash 1s linear infinite; }';
+    svg.appendChild(style);
+  }
+}
+
+// ─── SIMULATION ───────────────────────────────────────────────────────────────
+function toggleSim() {
+  if (state.running) stopSim();
+  else startSim();
+}
+
+function startSim() {
+  if (state.components.length === 0) {
+    showMsg('Adicione componentes ao canvas primeiro!');
+    return;
+  }
+  state.running = true;
+  document.getElementById('btn-run').textContent = '⏹ Parar';
+  document.getElementById('btn-run').className = 'btn btn-danger';
+  document.getElementById('mode-badge').textContent = 'Simulando';
+  document.getElementById('mode-badge').className = 'mode-badge running';
+  document.getElementById('sys-dot').className = 'status-dot green';
+  document.getElementById('sys-status').textContent = 'Simulação ativa';
+  drawArrows();
+  state.simInterval = setInterval(simTick, 500);
+  spawnBalls();
+}
+
+function stopSim() {
+  state.running = false;
+  state.burstMode = false;
+  clearInterval(state.simInterval);
+  clearTimeout(state.burstTimeout);
+  document.getElementById('btn-run').textContent = '▶ Simular';
+  document.getElementById('btn-run').className = 'btn btn-primary';
+  document.getElementById('mode-badge').textContent = 'Parado';
+  document.getElementById('mode-badge').className = 'mode-badge stopped';
+  document.getElementById('sys-dot').className = 'status-dot';
+  document.getElementById('sys-dot').style.background = 'var(--text2)';
+  document.getElementById('sys-status').textContent = 'Sistema parado';
+  // clear balls
+  document.querySelectorAll('.req-ball').forEach(b=>b.remove());
+  state.balls = [];
+  // reset comp metrics
+  state.components.forEach(c => {
+    c.metrics.rps = 0; c.metrics.load = 0;
+    updateCompEl(c, 0, false, false);
+  });
+  resetMetrics();
+  drawArrows();
+}
+
+function triggerBurst() {
+  if (!state.running) { showMsg('Inicie a simulação primeiro'); return; }
+  state.burstMode = true;
+  document.getElementById('mode-badge').textContent = '⚡ RAJADA';
+  document.getElementById('mode-badge').className = 'mode-badge burst';
+  document.getElementById('sys-dot').className = 'status-dot red';
+  state.burstTimeout = setTimeout(() => {
+    state.burstMode = false;
+    document.getElementById('mode-badge').textContent = 'Simulando';
+    document.getElementById('mode-badge').className = 'mode-badge running';
+    document.getElementById('sys-dot').className = 'status-dot green';
+  }, 5000);
+}
+
+function simTick() {
+  if (!state.running) return;
+  state.tick++;
+  document.getElementById('tick-count').textContent = state.tick;
+
+  const mult = state.burstMode ? state.burstMult : 1;
+  const effectiveRPS = state.rps * mult;
+
+  // Compute system capacity and bottleneck
+  let totalCap = Infinity;
+  let bottleneck = null;
+  let cumulativeLatency = 0;
+  let cacheHit = 0;
+
+  const sorted = [...state.components].sort((a,b) => parseInt(a.el.style.left)-parseInt(b.el.style.left));
+
+  sorted.forEach(c => {
+    const cap = c.config.capacity * (c.config.instances || 1);
+    if (cap < totalCap && cap < 99999) { totalCap = cap; bottleneck = c; }
+
+    let lat = c.config.latency;
+    const load = Math.min(effectiveRPS / cap, 1);
+    if (load > 0.8) lat *= (1 + (load-0.8)*5);
+    cumulativeLatency += lat;
+
+    if (c.config.cacheHit) cacheHit = Math.max(cacheHit, c.config.cacheHit);
+
+    c.metrics.rps = Math.min(effectiveRPS, cap);
+    c.metrics.load = Math.min(load * 100, 100);
+    c.metrics.latency = Math.round(lat);
+
+    const overloaded = effectiveRPS > cap * 1.1;
+    const warning = effectiveRPS > cap * 0.8;
+    updateCompEl(c, load, overloaded, warning);
+  });
+
+  const throughput = Math.min(effectiveRPS, totalCap);
+  const errorRate = totalCap < effectiveRPS ? Math.min(((effectiveRPS - totalCap) / effectiveRPS) * 100, 100) : 0;
+  const p99 = Math.round(cumulativeLatency * (state.burstMode ? 1.5 : 1));
+  const sysLoad = Math.min(effectiveRPS / (totalCap === Infinity ? effectiveRPS : totalCap) * 100, 100);
+
+  // Update global metrics
+  const p99target = +document.getElementById('p99-input').value || 200;
+  const p99class = p99 < p99target ? 'good' : p99 < p99target*2 ? 'warn' : 'bad';
+  const errclass = errorRate < 0.5 ? 'good' : errorRate < 5 ? 'warn' : 'bad';
+  const loadclass = sysLoad < 60 ? 'good' : sysLoad < 85 ? 'warn' : 'bad';
+
+  setMetric('m-throughput', throughput.toFixed(0)+' rps', sysLoad < 80 ? 'ok' : 'warn');
+  setMetric('m-p99', p99+'ms', p99class);
+  setMetric('m-err', errorRate.toFixed(2)+'%', errclass);
+  setMetric('m-load', sysLoad.toFixed(0)+'%', loadclass);
+  setMetric('m-cache', cacheHit > 0 ? (cacheHit*100).toFixed(0)+'%' : '—', 'ok');
+  setMetric('m-comps', sorted.length, 'ok');
+
+  setGauge('g-throughput', Math.min(throughput/10000*100,100), sysLoad < 80 ? 'var(--accent)' : 'var(--warn)');
+  setGauge('g-p99', Math.min(p99/1000*100,100), p99class==='good'?'var(--accent3)':p99class==='warn'?'var(--warn)':'var(--danger)');
+  setGauge('g-err', Math.min(errorRate*2,100), errclass==='good'?'var(--accent3)':errclass==='warn'?'var(--warn)':'var(--danger)');
+  setGauge('g-load', sysLoad, loadclass==='good'?'var(--accent3)':loadclass==='warn'?'var(--warn)':'var(--danger)');
+
+  // top bar pills
+  const p99pill = document.getElementById('pill-latency');
+  document.getElementById('live-p99').textContent = p99+'ms';
+  p99pill.className = 'metric-pill' + (p99class==='good'?'':p99class==='warn'?' warn':' danger');
+
+  const errpill = document.getElementById('pill-error');
+  document.getElementById('live-err').textContent = errorRate.toFixed(1)+'%';
+  errpill.className = 'metric-pill' + (errorRate<1?'':errorRate<5?' warn':' danger');
+
+  document.getElementById('live-tput').textContent = throughput.toFixed(0)+'/s';
+
+  document.getElementById('entry-rps').textContent = effectiveRPS.toFixed(0)+' rps';
+
+  // Update selected comp panel
+  if (state.selectedId) {
+    const comp = state.components.find(c=>c.id===state.selectedId);
+    if (comp) {
+      const cpRps = document.getElementById('cp-rps');
+      const cpLoad = document.getElementById('cp-load');
+      const cpLat = document.getElementById('cp-lat');
+      if (cpRps) cpRps.textContent = comp.metrics.rps.toFixed(0);
+      if (cpLoad) { cpLoad.textContent = comp.metrics.load.toFixed(0)+'%'; cpLoad.className='metric-value '+(comp.metrics.load<60?'good':comp.metrics.load<85?'warn':'bad'); }
+      if (cpLat) cpLat.textContent = comp.metrics.latency+'ms';
+    }
+  }
+}
+
+function updateCompEl(comp, load, overloaded, warning) {
+  const el = comp.el;
+  el.classList.toggle('overloaded', overloaded);
+  el.classList.toggle('warning', warning && !overloaded);
+
+  const rpsEl = document.getElementById(`m-rps-${comp.id}`);
+  const loadEl = document.getElementById(`m-load-${comp.id}`);
+  const latEl  = document.getElementById(`m-lat-${comp.id}`);
+  const barEl  = document.getElementById(`bar-${comp.id}`);
+
+  if (rpsEl) rpsEl.textContent = comp.metrics.rps.toFixed(0);
+  if (loadEl) {
+    loadEl.textContent = comp.metrics.load.toFixed(0)+'%';
+    loadEl.className = 'v' + (comp.metrics.load<60?'':comp.metrics.load<85?' warn':' crit');
+  }
+  if (latEl) latEl.textContent = comp.metrics.latency+'ms';
+  if (barEl) {
+    barEl.style.width = Math.min(comp.metrics.load,100)+'%';
+    barEl.style.background = comp.metrics.load<60?'var(--accent3)':comp.metrics.load<85?'var(--warn)':'var(--danger)';
+  }
+}
+
+function setMetric(id, val, cls) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = val;
+  el.className = 'metric-value ' + cls;
+}
+
+function setGauge(id, pct, color) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.width = Math.min(pct,100)+'%';
+  el.style.background = color;
+}
+
+function resetMetrics() {
+  ['m-throughput','m-p99','m-err','m-load','m-cache'].forEach(id => setMetric(id,'—','ok'));
+  ['g-throughput','g-p99','g-err','g-load'].forEach(id => setGauge(id,0,'var(--accent3)'));
+  document.getElementById('live-p99').textContent='—';
+  document.getElementById('live-err').textContent='0%';
+  document.getElementById('live-tput').textContent='—';
+  document.getElementById('entry-rps').textContent='—';
+  document.getElementById('m-comps').textContent='0';
+}
+
+// ─── BALLS ANIMATION ─────────────────────────────────────────────────────────
+function spawnBalls() {
+  if (!state.running) return;
+
+  const canvas = document.getElementById('canvas');
+  const sorted = [...state.components].sort((a,b) => parseInt(a.el.style.left)-parseInt(b.el.style.left));
+  if (sorted.length === 0) { setTimeout(spawnBalls, 200); return; }
+
+  const mult = state.burstMode ? state.burstMult : 1;
+  const batchSize = Math.max(1, Math.round(state.rps * mult / 20));
+
+  for (let i=0; i<batchSize; i++) {
+    setTimeout(() => {
+      if (!state.running) return;
+      spawnOneBall(sorted);
+    }, i * (50/batchSize));
+  }
+
+  const delay = state.burstMode ? 50 : Math.max(50, 1000/state.rps*10);
+  setTimeout(spawnBalls, delay);
+}
+
+const BALL_COLORS = ['#00d4ff','#7c3aed','#10b981','#f59e0b','#ef4444','#06b6d4'];
+
+function spawnOneBall(sorted) {
+  const canvas = document.getElementById('canvas');
+  const canvasRect = canvas.getBoundingClientRect();
+
+  const entry = document.getElementById('entry-point');
+  const entryRect = entry.getBoundingClientRect();
+
+  const startX = entryRect.right - canvasRect.left;
+  const startY = entryRect.top - canvasRect.top + entryRect.height/2 + (Math.random()-0.5)*20;
+
+  const ball = document.createElement('div');
+  ball.className = 'req-ball';
+  const color = BALL_COLORS[Math.floor(Math.random()*BALL_COLORS.length)];
+  const size = state.burstMode ? 6 : 5;
+  ball.style.cssText = `width:${size}px;height:${size}px;background:${color};box-shadow:0 0 6px ${color};left:${startX}px;top:${startY}px;opacity:1;transition:none;`;
+  canvas.appendChild(ball);
+
+  const target = sorted[Math.floor(Math.random() * Math.min(sorted.length,2))];
+  if (!target) { ball.remove(); return; }
+
+  const tRect = target.el.getBoundingClientRect();
+  const endX = tRect.left - canvasRect.left + tRect.width/2;
+  const endY = tRect.top - canvasRect.top + tRect.height/2 + (Math.random()-0.5)*15;
+
+  const duration = 400 + Math.random()*300;
+
+  ball.animate([
+    { left: startX+'px', top: startY+'px', opacity: 1 },
+    { left: endX+'px',   top: endY+'px',   opacity: 0.7 }
+  ], { duration, easing: 'ease-in', fill: 'forwards' }).onfinish = () => {
+    // Burst effect on arrival
+    if (state.burstMode || Math.random() < 0.3) {
+      const burst = document.createElement('div');
+      burst.className = 'burst';
+      burst.style.cssText = `left:${endX-8}px;top:${endY-8}px;width:16px;height:16px;background:${color};`;
+      canvas.appendChild(burst);
+      setTimeout(() => burst.remove(), 600);
+    }
+    ball.remove();
+  };
+}
+
+// ─── PARAM SYNC ───────────────────────────────────────────────────────────────
+function syncParam(param, val) {
+  val = +val;
+  if (param === 'rps') {
+    state.rps = val;
+    document.getElementById('sl-rps-val').textContent = val;
+    document.getElementById('rps-input').value = val;
+    document.getElementById('sl-rps').value = val;
+  } else if (param === 'users') {
+    state.users = val;
+    document.getElementById('sl-users-val').textContent = val.toLocaleString();
+    document.getElementById('users-input').value = val;
+    document.getElementById('sl-users').value = val;
+  } else if (param === 'burst') {
+    state.burstMult = val;
+    document.getElementById('sl-burst-val').textContent = val+'×';
+    document.getElementById('burst-input').value = val;
+    document.getElementById('sl-burst').value = val;
+  }
+}
+
+document.getElementById('rps-input').addEventListener('input', e => syncParam('rps', e.target.value));
+document.getElementById('users-input').addEventListener('input', e => syncParam('users', e.target.value));
+document.getElementById('burst-input').addEventListener('input', e => syncParam('burst', e.target.value));
+
+// ─── CLEAR CANVAS ─────────────────────────────────────────────────────────────
+function clearCanvas() {
+  if (state.running) stopSim();
+  state.components.forEach(c => c.el.remove());
+  state.components = [];
+  state.selectedId = null;
+  deselectComp();
+  updateCompCount();
+  drawArrows();
+  document.getElementById('canvas-hint').style.display = '';
+  updateRecommendations();
+}
+
+function updateCompCount() {
+  const n = state.components.length;
+  document.getElementById('comp-count').textContent = n;
+  document.getElementById('m-comps').textContent = n;
+}
+
+// ─── RECOMMENDATIONS ─────────────────────────────────────────────────────────
+function updateRecommendations() {
+  const recs = document.getElementById('recommendations');
+  const types = state.components.map(c=>c.type);
+  const msgs = [];
+
+  if (types.length === 0) { recs.textContent = 'Adicione componentes ao canvas para receber sugestões de arquitetura.'; return; }
+  if (!types.includes('cdn') && state.rps > 500) msgs.push('⚡ Alto RPS detectado — considere adicionar um <b>CDN</b> para reduzir carga de origem.');
+  if (!types.includes('lb') && (types.includes('apiserver')||types.includes('worker'))) msgs.push('⚖️ Sem <b>Load Balancer</b> — seus servidores não têm redundância.');
+  if (!types.includes('redis') && (types.includes('postgres')||types.includes('nosql'))) msgs.push('💾 Adicione <b>Redis</b> para reduzir pressão no banco de dados.');
+  if (!types.includes('apigateway') && types.includes('apiserver')) msgs.push('🔀 Um <b>API Gateway</b> centraliza rate-limiting, auth e roteamento.');
+  if (!types.includes('observability')) msgs.push('📊 Sem observabilidade — adicione metrics/logs para produção.');
+  if (types.includes('postgres') && !types.includes('redis')) msgs.push('🔴 PostgreSQL sem cache pode ser gargalo em alta carga.');
+  if (!types.includes('queue') && types.includes('worker')) msgs.push('📨 Adicione uma <b>Message Queue</b> antes dos Workers para buffering.');
+  if (msgs.length === 0) msgs.push('✅ Arquitetura parece bem balanceada! Execute a simulação para ver os gargalos.');
+
+  recs.innerHTML = msgs.join('<br><br>');
+}
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+function showMsg(txt) {
+  const t = document.getElementById('tooltip');
+  t.textContent = txt;
+  t.style.left = '50%'; t.style.top = '60px'; t.style.transform = 'translateX(-50%)';
+  t.style.opacity = '1';
+  setTimeout(() => t.style.opacity = '0', 2500);
+}
+
+// Click canvas to deselect
+canvas.addEventListener('click', e => {
+  if (e.target === canvas || e.target === document.getElementById('arrows-svg') || e.target.tagName === 'path' || e.target.tagName === 'polygon' || e.target.tagName === 'polyline') {
+    deselectComp();
+  }
+});
+
+// Init
+updateCompCount();
+
+// ─── EXPORT SYSTEM — Native Canvas Renderer (zero deps, no UI freeze) ────────
+let gifBlob = null;
+let gifRecording = false;
+let gifFrames = [];
+
+function openExportModal() {
+  document.getElementById('export-overlay').style.display = 'flex';
+  gifBlob = null; gifFrames = [];
+  resetGIFUI();
+}
+function closeExportModal() {
+  document.getElementById('export-overlay').style.display = 'none';
+}
+function switchTab(tab, btn) {
+  document.querySelectorAll('.export-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.export-section').forEach(s => s.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-'+tab).classList.add('active');
+}
+
+// ── Native Canvas Renderer ──────────────────────────────────────────────────
+// Draws the diagram programmatically on a <canvas> — instant, no DOM capture
+function renderDiagram(scale = 1, bgColor = '#0a0c10') {
+  const canvasEl = document.getElementById('canvas');
+  const W = canvasEl.offsetWidth;
+  const H = canvasEl.offsetHeight;
+
+  const cvs = document.createElement('canvas');
+  cvs.width  = W * scale;
+  cvs.height = H * scale;
+  const ctx = cvs.getContext('2d');
+  ctx.scale(scale, scale);
+
+  // Background
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid dots
+  ctx.fillStyle = '#1e233022';
+  for (let x = 0; x < W; x += 40)
+    for (let y = 0; y < H; y += 40)
+      { ctx.beginPath(); ctx.arc(x, y, 0.8, 0, Math.PI*2); ctx.fill(); }
+
+  // Entry point (uses CSS transform, so getBoundingClientRect for correct position)
+  const entry = document.getElementById('entry-point');
+  const canvasBR = canvasEl.getBoundingClientRect();
+  const entryBR = entry.getBoundingClientRect();
+  const eX = entryBR.left - canvasBR.left;
+  const eY = entryBR.top - canvasBR.top;
+  const eW = entryBR.width;
+  const eH = entryBR.height;
+  const entryRPS = document.getElementById('entry-rps').textContent || '';
+  drawCard(ctx, eX, eY, eW, eH, '#0a1020', '#1e3a5f', '🌍', 'Internet', entryRPS, null, 1);
+
+  // Placed components + arrows
+  const sorted = [...state.components].sort((a,b) => {
+    const aR = a.el.getBoundingClientRect();
+    const bR = b.el.getBoundingClientRect();
+    return aR.left - bR.left;
+  });
+  const def = COMP_DEFS;
+
+  // Build accurate node positions using getBoundingClientRect
+  const allNodes = [
+    { left: eX, right: eX + eW, cy: eY + eH/2 },
+    ...sorted.map(c => {
+      const r = c.el.getBoundingClientRect();
+      const l = r.left - canvasBR.left;
+      const t = r.top - canvasBR.top;
+      return { left: l, right: l + r.width, cy: t + r.height/2, top: t, w: r.width, h: r.height };
+    })
+  ];
+  const arrowColor = state.running ? '#00d4ff55' : '#1e233088';
+  ctx.strokeStyle = arrowColor;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  for (let i = 0; i < allNodes.length - 1; i++) {
+    const from = allNodes[i];
+    const to   = allNodes[i+1];
+    const x1 = from.right, y1 = from.cy;
+    const x2 = to.left, y2 = to.cy;
+    const cpx = (x1+x2)/2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.bezierCurveTo(cpx, y1, cpx, y2, x2, y2);
+    ctx.stroke();
+    // arrowhead
+    ctx.setLineDash([]);
+    ctx.fillStyle = arrowColor;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2-9, y2-4);
+    ctx.lineTo(x2-9, y2+4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.setLineDash([6, 4]);
+  }
+  ctx.setLineDash([]);
+
+  // Draw component cards
+  sorted.forEach((c, i) => {
+    const d = def[c.type] || {};
+    const node = allNodes[i + 1];
+    const load = c.metrics?.load || 0;
+    const isOver = c.el.classList.contains('overloaded');
+    const isWarn = c.el.classList.contains('warning');
+    const borderCol = isOver ? '#ef4444' : isWarn ? '#f59e0b' : (state.running ? '#00d4ff' : '#252d3d');
+    const metricsLabel = state.running
+      ? `${c.metrics?.rps?.toFixed(0)||0} rps · ${c.metrics?.latency||0}ms`
+      : `cap: ${formatCap(c.config.capacity)}/s`;
+    drawCard(ctx, node.left, node.top, node.w, node.h, d.color||'#111318', borderCol, c.icon, c.name,
+      metricsLabel, load, 1);
+  });
+
+  // Watermark
+  ctx.fillStyle = '#ffffff18';
+  ctx.font = 'bold 11px monospace';
+  ctx.fillText('SysDesign.sim', W - 110, H - 10);
+
+  return cvs;
+}
+
+function drawCard(ctx, x, y, w, h, bg, border, icon, name, rpsLabel, load, alpha) {
+  ctx.globalAlpha = alpha ?? 1;
+  // Shadow glow
+  if (border !== '#1e3a5f') {
+    ctx.shadowColor = border + '66';
+    ctx.shadowBlur = 12;
+  }
+  // Card bg
+  roundRect(ctx, x, y, w, h, 10);
+  ctx.fillStyle = bg || '#111318';
+  ctx.fill();
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Icon box
+  roundRect(ctx, x+10, y+10, 28, 28, 6);
+  ctx.fillStyle = bg || '#111318';
+  ctx.fill();
+  ctx.font = '15px serif';
+  ctx.fillStyle = '#fff';
+  ctx.fillText(icon, x+14, y+28);
+
+  // Name
+  ctx.font = 'bold 11px monospace';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillText(name.slice(0,16), x+44, y+22);
+
+  // RPS label
+  if (rpsLabel !== null && rpsLabel !== undefined) {
+    ctx.font = '9px monospace';
+    ctx.fillStyle = '#64748b';
+    ctx.fillText(rpsLabel, x+44, y+34);
+  }
+
+  // Load bar
+  if (load !== null && load !== undefined && load > 0) {
+    const barY = y + h - 8;
+    const barW = w - 16;
+    ctx.fillStyle = '#1e2330';
+    roundRect(ctx, x+8, barY, barW, 3, 2);
+    ctx.fill();
+    const fillCol = load < 60 ? '#10b981' : load < 85 ? '#f59e0b' : '#ef4444';
+    ctx.fillStyle = fillCol;
+    roundRect(ctx, x+8, barY, barW * Math.min(load/100, 1), 3, 2);
+    ctx.fill();
+  }
+
+  ctx.globalAlpha = 1;
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.lineTo(x+w-r, y);
+  ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+  ctx.lineTo(x+w, y+h-r);
+  ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  ctx.lineTo(x+r, y+h);
+  ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+  ctx.lineTo(x, y+r);
+  ctx.quadraticCurveTo(x, y, x+r, y);
+  ctx.closePath();
+}
+
+// Draw live request balls on top of diagram
+function renderWithBalls(scale, bgColor) {
+  const cvs = renderDiagram(scale, bgColor);
+  const ctx = cvs.getContext('2d');
+  const canvasEl = document.getElementById('canvas');
+  const rect = canvasEl.getBoundingClientRect();
+
+  // Draw current balls from DOM
+  document.querySelectorAll('.req-ball').forEach(b => {
+    const bRect = b.getBoundingClientRect();
+    const bx = (bRect.left - rect.left) * scale;
+    const by = (bRect.top  - rect.top)  * scale;
+    const r  = (parseFloat(b.style.width) / 2) * scale;
+    const col = b.style.background || '#00d4ff';
+    ctx.beginPath();
+    ctx.arc(bx + r, by + r, r, 0, Math.PI * 2);
+    ctx.fillStyle = col;
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 6 * scale;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  });
+
+  return cvs;
+}
+
+// ── PNG Export ───────────────────────────────────────────────────────────────
+async function generatePNGPreview() {
+  const status  = document.getElementById('png-status');
+  const preview = document.getElementById('png-preview');
+  status.textContent = 'Renderizando…';
+  status.className = 'export-status';
+
+  await tick();
+  const scale = +document.getElementById('png-scale').value;
+  const bg    = document.getElementById('png-bg').value;
+  const bgColor = bg === 'transparent' ? '#0a0c10' : bg;
+  const inclBalls = document.getElementById('png-requests').value === 'yes';
+  const cvs   = inclBalls ? renderWithBalls(scale, bgColor) : renderDiagram(scale, bgColor);
+
+  preview.innerHTML = '';
+  const img = document.createElement('img');
+  img.src = cvs.toDataURL('image/png');
+  img.style.cssText = 'max-width:100%;max-height:100%;border-radius:4px;';
+  preview.appendChild(img);
+  const lbl = document.createElement('span');
+  lbl.className = 'export-preview-label';
+  lbl.textContent = `${cvs.width}×${cvs.height}px`;
+  preview.appendChild(lbl);
+
+  status.textContent = inclBalls ? '✓ Preview gerado (com requests)' : '✓ Preview gerado (estático)';
+  status.className = 'export-status ok';
+}
+
+async function downloadPNG() {
+  const status = document.getElementById('png-status');
+  status.textContent = 'Gerando PNG…';
+  status.className = 'export-status';
+  await tick();
+
+  const scale = +document.getElementById('png-scale').value;
+  const bg    = document.getElementById('png-bg').value;
+  const bgColor = bg === 'transparent' ? '#0a0c10' : bg;
+  const inclBalls = document.getElementById('png-requests').value === 'yes';
+  const cvs   = inclBalls ? renderWithBalls(scale, bgColor) : renderDiagram(scale, bgColor);
+  const url   = cvs.toDataURL('image/png');
+
+  const a = document.createElement('a');
+  a.href = url; a.download = `sysdesign-${Date.now()}.png`; a.click();
+
+  status.textContent = `✓ PNG baixado! (${cvs.width}×${cvs.height}px)`;
+  status.className = 'export-status ok';
+}
+
+// ── Inline GIF Encoder (pure JS, no deps) ────────────────────────────────────
+const GIFEncoder = (() => {
+  function lzwEncode(pixels, minCodeSize) {
+    const clearCode = 1 << minCodeSize;
+    const eofCode   = clearCode + 1;
+    let codeSize = minCodeSize + 1;
+    let maxCode  = 1 << codeSize;
+    const out = []; let buf = 0, bits = 0;
+    const emit = v => { buf |= v << bits; bits += codeSize; while (bits >= 8) { out.push(buf & 0xff); buf >>= 8; bits -= 8; } };
+    const table = new Map();
+    const init = () => { table.clear(); for (let i=0;i<clearCode;i++) table.set(i+'',i); codeSize=minCodeSize+1; maxCode=1<<codeSize; };
+    let next = eofCode+1; init(); emit(clearCode);
+    let pre = pixels[0]+'';
+    for (let i=1;i<pixels.length;i++) {
+      const k = pixels[i]+'', pk = pre+','+k;
+      if (table.has(pk)) { pre=pk; }
+      else {
+        emit(table.get(pre));
+        if (next < 4096) { table.set(pk, next++); if (next>maxCode && codeSize<12){codeSize++;maxCode<<=1;} }
+        else { emit(clearCode); init(); next=eofCode+1; }
+        pre=k;
+      }
+    }
+    emit(table.get(pre)); emit(eofCode);
+    if (bits>0) out.push(buf&0xff);
+    return out;
+  }
+
+  function quantize(imageData, nColors) {
+    const d=imageData.data, step=Math.max(1,Math.floor(d.length/4/6000));
+    const map=new Map();
+    for (let i=0;i<d.length;i+=4*step) {
+      const k=((d[i]>>3)<<10)|((d[i+1]>>3)<<5)|(d[i+2]>>3);
+      map.set(k,(map.get(k)||0)+1);
+    }
+    const pal=[...map.entries()].sort((a,b)=>b[1]-a[1]).slice(0,nColors)
+      .map(([k])=>[((k>>10)&31)<<3,((k>>5)&31)<<3,(k&31)<<3]);
+    while(pal.length<nColors) pal.push([0,0,0]);
+    return pal;
+  }
+
+  function mapPixels(imageData, pal) {
+    const d=imageData.data, cache=new Map(), out=new Uint8Array(d.length/4);
+    for (let i=0;i<out.length;i++) {
+      const r=d[i*4],g=d[i*4+1],b=d[i*4+2];
+      const key=(r>>2)<<16|(g>>2)<<8|(b>>2);
+      if (cache.has(key)){out[i]=cache.get(key);continue;}
+      let best=0,bd=Infinity;
+      for (let j=0;j<pal.length;j++){const[pr,pg,pb]=pal[j];const dist=(r-pr)**2+(g-pg)**2+(b-pb)**2;if(dist<bd){bd=dist;best=j;}}
+      cache.set(key,best); out[i]=best;
+    }
+    return out;
+  }
+
+  function encode(frames, delays, w, h, pal) {
+    const w16=v=>[v&0xff,(v>>8)&0xff];
+    const s2b=s=>[...s].map(c=>c.charCodeAt(0));
+    const out=[];
+    out.push(...s2b('GIF89a'),...w16(w),...w16(h),0xf7,0,0,...pal.flat());
+    out.push(0x21,0xff,0x0b,...s2b('NETSCAPE2.0'),3,1,0,0,0);
+    for(let f=0;f<frames.length;f++){
+      const dc=Math.max(2,Math.round(delays[f]/10));
+      out.push(0x21,0xf9,4,0,...w16(dc),0,0);
+      out.push(0x2c,...w16(0),...w16(0),...w16(w),...w16(h),0);
+      const lzw=lzwEncode(Array.from(frames[f]),8);
+      out.push(8);
+      for(let i=0;i<lzw.length;i+=255){const c=lzw.slice(i,i+255);out.push(c.length,...c);}
+      out.push(0);
+    }
+    out.push(0x3b);
+    return new Uint8Array(out);
+  }
+
+  return { quantize, mapPixels, encode };
+})();
+
+// ── GIF UI ───────────────────────────────────────────────────────────────────
+function resetGIFUI() {
+  document.getElementById('gif-prog').style.width = '0%';
+  document.getElementById('gif-status').textContent = 'Configure e clique em "Gravar GIF"';
+  document.getElementById('gif-status').className = 'export-status';
+  document.getElementById('btn-gif-dl').disabled = true;
+  document.getElementById('btn-gif-dl').style.opacity = '0.4';
+  document.getElementById('gif-preview').innerHTML =
+    '<span style="font-size:11px;color:var(--text2)">O GIF aparecerá aqui após a gravação</span>';
+}
+
+async function startGIFRecording() {
+  if (gifRecording) return;
+  const duration = +document.getElementById('gif-duration').value;
+  const fps      = +document.getElementById('gif-fps').value;
+  gifRecording = true; gifFrames = []; gifBlob = null;
+
+  const totalFrames = Math.min(duration * fps, 60);
+  const frameDelay  = Math.round(1000 / fps);
+
+  document.getElementById('btn-gif-rec').disabled = true;
+  document.getElementById('btn-gif-rec').textContent = '⏳ Gravando…';
+  document.getElementById('rec-ring').classList.add('visible');
+
+  const status = document.getElementById('gif-status');
+  const prog   = document.getElementById('gif-prog');
+  const recLbl = document.getElementById('rec-label');
+  const t0 = Date.now();
+
+  for (let f = 0; f < totalFrames; f++) {
+    if (!gifRecording) break;
+    const elapsed = ((Date.now()-t0)/1000).toFixed(1);
+    recLbl.textContent = `Gravando… ${elapsed}s / ${duration}s`;
+    prog.style.width = (f/totalFrames*60).toFixed(0)+'%';
+    status.textContent = `Frame ${f+1}/${totalFrames}`;
+
+    // Render frame via native canvas — instant, no DOM capture
+    const frame = renderWithBalls(0.5);
+    gifFrames.push(frame);
+
+    await new Promise(r => setTimeout(r, frameDelay));
+  }
+
+  gifRecording = false;
+  document.getElementById('rec-ring').classList.remove('visible');
+  document.getElementById('btn-gif-rec').textContent = '⏳ Codificando…';
+
+  await encodeGIFFrames(gifFrames, fps);
+}
+
+async function encodeGIFFrames(frames, fps) {
+  const status = document.getElementById('gif-status');
+  const prog   = document.getElementById('gif-prog');
+
+  if (!frames.length) {
+    status.textContent = '✗ Nenhum frame.'; status.className='export-status err';
+    document.getElementById('btn-gif-rec').disabled=false;
+    document.getElementById('btn-gif-rec').textContent='⏺ Gravar GIF'; return;
+  }
+
+  const W = frames[0].width, H = frames[0].height;
+  status.textContent = 'Construindo paleta…'; prog.style.width='65%'; await tick();
+
+  const ctx0  = frames[0].getContext('2d');
+  const id0   = ctx0.getImageData(0,0,W,H);
+  const pal   = GIFEncoder.quantize(id0, 256);
+
+  const indexed = [];
+  for (let i=0;i<frames.length;i++) {
+    const ctx = frames[i].getContext('2d');
+    indexed.push(GIFEncoder.mapPixels(ctx.getImageData(0,0,W,H), pal));
+    if (i%4===0) {
+      prog.style.width=(65+i/frames.length*25).toFixed(0)+'%';
+      status.textContent=`Quantizando ${i+1}/${frames.length}…`;
+      await tick();
+    }
+  }
+
+  status.textContent='Comprimindo GIF…'; prog.style.width='92%'; await tick();
+  const delay = Math.round(1000/fps);
+  const bytes = GIFEncoder.encode(indexed, frames.map(()=>delay), W, H, pal);
+  gifBlob = new Blob([bytes], {type:'image/gif'});
+  const url = URL.createObjectURL(gifBlob);
+
+  const prev = document.getElementById('gif-preview');
+  prev.innerHTML='';
+  const img = document.createElement('img');
+  img.src=url; img.style.cssText='max-width:100%;max-height:100%;border-radius:4px;';
+  prev.appendChild(img);
+  const lbl=document.createElement('span'); lbl.className='export-preview-label';
+  lbl.textContent=`${W}×${H}px · ${frames.length}f · ${(gifBlob.size/1024).toFixed(0)}KB`;
+  prev.appendChild(lbl);
+
+  prog.style.width='100%';
+  status.textContent=`✓ Pronto! ${frames.length} frames · ${(gifBlob.size/1024).toFixed(0)}KB`;
+  status.className='export-status ok';
+  const dl=document.getElementById('btn-gif-dl');
+  dl.disabled=false; dl.style.opacity='1';
+  document.getElementById('btn-gif-rec').disabled=false;
+  document.getElementById('btn-gif-rec').textContent='⏺ Gravar GIF';
+}
+
+function tick() { return new Promise(r => setTimeout(r, 0)); }
+
+function downloadGIF() {
+  if (!gifBlob) return;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(gifBlob);
+  a.download=`sysdesign-${Date.now()}.gif`;
+  a.click();
+}
+
+// ─── MANIM EXPORT ────────────────────────────────────────────────────────────
+let lastManimCode = '';
+
+function generateManimCode() {
+  const status = document.getElementById('manim-status');
+  const wrap   = document.getElementById('manim-code-wrap');
+  const pre    = document.getElementById('manim-code-pre');
+
+  if (state.components.length === 0) {
+    status.textContent = '✗ Adicione componentes ao canvas primeiro!';
+    status.className = 'export-status err';
+    return;
+  }
+
+  const quality    = document.getElementById('manim-quality').value;
+  const theme      = document.getElementById('manim-theme').value;
+  const inclReqs   = document.getElementById('manim-requests').value === 'yes';
+  const inclBurst  = document.getElementById('manim-burst').value === 'yes';
+  const inclMetrics = document.getElementById('manim-metrics').value === 'yes';
+
+  const dark = theme === 'dark';
+  const bg   = dark ? '#0a0c10' : '#f8fafc';
+  const fg   = dark ? '#e2e8f0' : '#1e293b';
+  const dim  = dark ? '#64748b' : '#94a3b8';
+  const grid = dark ? '#1e2330' : '#e2e8f0';
+  const accent  = '#00d4ff';
+  const accent3 = '#10b981';
+  const warn    = '#f59e0b';
+  const danger  = '#ef4444';
+
+  const canvasEl = document.getElementById('canvas');
+  const canvasBR = canvasEl.getBoundingClientRect();
+  const W = canvasBR.width;
+  const H = canvasBR.height;
+
+  // Normalize positions to Manim coords: center origin, ~14 units wide
+  const scaleF = 13 / W;
+  const toMX = (px) => ((px - W/2) * scaleF).toFixed(2);
+  const toMY = (py) => (-(py - H/2) * scaleF).toFixed(2); // flip Y
+
+  // Gather component data
+  const sorted = [...state.components].sort((a,b) => {
+    const aR = a.el.getBoundingClientRect();
+    const bR = b.el.getBoundingClientRect();
+    return aR.left - bR.left;
+  });
+
+  const compData = sorted.map((c, i) => {
+    const r = c.el.getBoundingClientRect();
+    const cx = r.left - canvasBR.left + r.width/2;
+    const cy = r.top - canvasBR.top + r.height/2;
+    const def = COMP_DEFS[c.type] || {};
+    return {
+      varName: `comp_${i}`,
+      name: c.name,
+      type: c.type,
+      icon: c.icon,
+      mx: toMX(cx),
+      my: toMY(cy),
+      w: (r.width * scaleF).toFixed(2),
+      h: (r.height * scaleF).toFixed(2),
+      color: def.border || '#252d3d',
+      bg: def.color || '#111318',
+      capacity: c.config.capacity,
+      latency: c.config.latency,
+      instances: c.config.instances || 1,
+      rps: c.metrics?.rps || 0,
+      load: c.metrics?.load || 0,
+    };
+  });
+
+  // Entry point
+  const entryEl = document.getElementById('entry-point');
+  const entryBR = entryEl.getBoundingClientRect();
+  const entryCX = entryBR.left - canvasBR.left + entryBR.width/2;
+  const entryCY = entryBR.top - canvasBR.top + entryBR.height/2;
+
+  const qualityFlag = {l:'-ql', m:'-qm', h:'-qh', k:'-qk'}[quality] || '-qm';
+
+  // Build the Python code
+  let code = `"""\nSysDesign Simulator — Manim Export\nGerado automaticamente em ${new Date().toLocaleString('pt-BR')}\n\nPré-requisitos:\n  pip install manim\n\nRodar:\n  manim ${qualityFlag} sysdesign_scene.py SysDesignScene\n"""\nfrom manim import *\nimport numpy as np\n\n\n`;
+
+  // Color constants
+  code += `# ── Cores ──\n`;
+  code += `BG       = "${bg}"\n`;
+  code += `FG       = "${fg}"\n`;
+  code += `DIM      = "${dim}"\n`;
+  code += `GRID_C   = "${grid}"\n`;
+  code += `ACCENT   = "${accent}"\n`;
+  code += `GREEN    = "${accent3}"\n`;
+  code += `WARN     = "${warn}"\n`;
+  code += `DANGER   = "${danger}"\n`;
+  code += `PURPLE   = "#7c3aed"\n\n`;
+
+  // Helper function for component cards
+  code += `def make_card(label, sublabel, width, height, border_color, bg_color, icon_text=None):\n`;
+  code += `    """Cria um card de componente com visual similar ao simulador."""\n`;
+  code += `    card = RoundedRectangle(\n`;
+  code += `        corner_radius=0.15, width=width, height=height,\n`;
+  code += `        fill_color=bg_color, fill_opacity=0.95,\n`;
+  code += `        stroke_color=border_color, stroke_width=2,\n`;
+  code += `    )\n`;
+  code += `    title = Text(label, font_size=16, color=FG, font="Monospace")\n`;
+  code += `    title.move_to(card.get_center() + UP * 0.12)\n`;
+  code += `    sub = Text(sublabel, font_size=10, color=DIM, font="Monospace")\n`;
+  code += `    sub.next_to(title, DOWN, buff=0.08)\n`;
+  code += `    group = VGroup(card, title, sub)\n`;
+  code += `    if icon_text:\n`;
+  code += `        icon = Text(icon_text, font_size=20)\n`;
+  code += `        icon.move_to(card.get_left() + RIGHT * 0.35 + UP * 0.05)\n`;
+  code += `        title.shift(RIGHT * 0.25)\n`;
+  code += `        sub.shift(RIGHT * 0.25)\n`;
+  code += `        group.add(icon)\n`;
+  code += `    return group\n\n\n`;
+
+  // Helper for load bar
+  code += `def make_load_bar(width, load_pct, parent):\n`;
+  code += `    """Cria barra de carga na parte inferior do card."""\n`;
+  code += `    bar_bg = RoundedRectangle(\n`;
+  code += `        corner_radius=0.02, width=width * 0.85, height=0.04,\n`;
+  code += `        fill_color="#1e2330", fill_opacity=1, stroke_width=0,\n`;
+  code += `    )\n`;
+  code += `    bar_bg.move_to(parent.get_bottom() + UP * 0.12)\n`;
+  code += `    fill_w = max(0.01, width * 0.85 * min(load_pct / 100, 1))\n`;
+  code += `    fill_c = GREEN if load_pct < 60 else (WARN if load_pct < 85 else DANGER)\n`;
+  code += `    bar_fill = RoundedRectangle(\n`;
+  code += `        corner_radius=0.02, width=fill_w, height=0.04,\n`;
+  code += `        fill_color=fill_c, fill_opacity=1, stroke_width=0,\n`;
+  code += `    )\n`;
+  code += `    bar_fill.align_to(bar_bg, LEFT)\n`;
+  code += `    return VGroup(bar_bg, bar_fill)\n\n\n`;
+
+  // Scene class
+  code += `class SysDesignScene(Scene):\n`;
+  code += `    def construct(self):\n`;
+  code += `        self.camera.background_color = BG\n\n`;
+
+  // ── Title animation
+  code += `        # ── Título ──\n`;
+  code += `        title = Text("SysDesign.sim", font_size=36, color=ACCENT, font="Monospace", weight=BOLD)\n`;
+  code += `        dot = Dot(radius=0.08, color=ACCENT).next_to(title, LEFT, buff=0.15)\n`;
+  code += `        dot.add_updater(lambda m, dt: m.set_opacity(0.5 + 0.5 * np.sin(self.time * 3)))\n`;
+  code += `        header = VGroup(dot, title).to_edge(UP, buff=0.4)\n`;
+  code += `        self.play(FadeIn(header, shift=DOWN * 0.3), run_time=0.8)\n`;
+  code += `        self.wait(0.3)\n\n`;
+
+  // ── Config subtitle
+  code += `        config_txt = Text(\n`;
+  code += `            "${state.rps} rps · ${state.users.toLocaleString()} users · burst ${state.burstMult}×",\n`;
+  code += `            font_size=14, color=DIM, font="Monospace",\n`;
+  code += `        ).next_to(header, DOWN, buff=0.15)\n`;
+  code += `        self.play(FadeIn(config_txt), run_time=0.4)\n`;
+  code += `        self.wait(0.3)\n\n`;
+
+  // ── Entry point
+  code += `        # ── Entry Point ──\n`;
+  code += `        entry = make_card("Internet", "${state.rps} rps", 1.2, 0.8, "#1e3a5f", "#0a1020", "🌍")\n`;
+  code += `        entry.move_to(np.array([${toMX(entryCX)}, ${toMY(entryCY)}, 0]))\n`;
+  code += `        self.play(FadeIn(entry, scale=0.7), run_time=0.5)\n\n`;
+
+  // ── Components
+  code += `        # ── Componentes ──\n`;
+  compData.forEach((c, i) => {
+    const sub = state.running
+      ? `${c.rps.toFixed(0)} rps · ${c.latency}ms`
+      : `cap: ${formatCap(c.capacity)}/s`;
+    code += `        ${c.varName} = make_card("${c.name}", "${sub}", ${c.w}, ${c.h}, "${c.color}", "${c.bg}", "${c.icon}")\n`;
+    code += `        ${c.varName}.move_to(np.array([${c.mx}, ${c.my}, 0]))\n`;
+  });
+
+  // Animate components appearing
+  if (compData.length <= 4) {
+    compData.forEach((c) => {
+      code += `        self.play(FadeIn(${c.varName}, scale=0.7), run_time=0.4)\n`;
+    });
+  } else {
+    const names = compData.map(c => c.varName).join(', ');
+    code += `        self.play(*[FadeIn(c, scale=0.7) for c in [${names}]], run_time=0.8)\n`;
+  }
+  code += `\n`;
+
+  // ── Load bars
+  if (inclMetrics && state.running) {
+    code += `        # ── Barras de carga ──\n`;
+    compData.forEach((c) => {
+      code += `        bar_${c.varName} = make_load_bar(${c.w}, ${c.load.toFixed(1)}, ${c.varName}[0])\n`;
+    });
+    const barNames = compData.map(c => `bar_${c.varName}`).join(', ');
+    code += `        self.play(*[FadeIn(b) for b in [${barNames}]], run_time=0.5)\n`;
+    code += `\n`;
+  }
+
+  // ── Arrows
+  code += `        # ── Conexões (setas) ──\n`;
+  code += `        arrows = VGroup()\n`;
+  const nodeVars = ['entry', ...compData.map(c => c.varName)];
+  for (let i = 0; i < nodeVars.length - 1; i++) {
+    code += `        arr_${i} = CurvedArrow(\n`;
+    code += `            ${nodeVars[i]}[0].get_right(),\n`;
+    code += `            ${nodeVars[i+1]}[0].get_left(),\n`;
+    code += `            angle=-0.3, color=ACCENT, stroke_width=2, stroke_opacity=0.4,\n`;
+    code += `            tip_length=0.15,\n`;
+    code += `        )\n`;
+    code += `        arrows.add(arr_${i})\n`;
+  }
+  code += `        self.play(Create(arrows), run_time=0.8)\n`;
+  code += `        self.wait(0.5)\n\n`;
+
+  // ── Metrics overlay
+  if (inclMetrics && state.running) {
+    const p99 = document.getElementById('live-p99')?.textContent || '—';
+    const errRate = document.getElementById('live-err')?.textContent || '0%';
+    const tput = document.getElementById('live-tput')?.textContent || '—';
+
+    code += `        # ── Métricas globais ──\n`;
+    code += `        metrics_box = RoundedRectangle(\n`;
+    code += `            corner_radius=0.12, width=4.5, height=0.7,\n`;
+    code += `            fill_color="#111318", fill_opacity=0.9,\n`;
+    code += `            stroke_color="#252d3d", stroke_width=1,\n`;
+    code += `        ).to_edge(DOWN, buff=0.4)\n`;
+    code += `        m1 = Text("P99: ${p99}", font_size=13, color=ACCENT, font="Monospace")\n`;
+    code += `        m2 = Text("Erro: ${errRate}", font_size=13, color=GREEN, font="Monospace")\n`;
+    code += `        m3 = Text("Throughput: ${tput}", font_size=13, color=GREEN, font="Monospace")\n`;
+    code += `        metrics_row = VGroup(m1, m2, m3).arrange(RIGHT, buff=0.6)\n`;
+    code += `        metrics_row.move_to(metrics_box.get_center())\n`;
+    code += `        metrics_group = VGroup(metrics_box, metrics_row)\n`;
+    code += `        self.play(FadeIn(metrics_group, shift=UP * 0.2), run_time=0.5)\n`;
+    code += `        self.wait(0.5)\n\n`;
+  }
+
+  // ── Request animation
+  if (inclReqs) {
+    const ballColors = ['ACCENT', 'PURPLE', 'GREEN', 'WARN'];
+    code += `        # ── Animação de requests ──\n`;
+    code += `        def animate_request(start_mob, end_mob, color, run_time=0.6):\n`;
+    code += `            ball = Dot(radius=0.06, color=color)\n`;
+    code += `            ball.add(Dot(radius=0.06, color=color).set_opacity(0.3).scale(2))  # glow\n`;
+    code += `            ball.move_to(start_mob[0].get_right())\n`;
+    code += `            path = CubicBezier(\n`;
+    code += `                start_mob[0].get_right(),\n`;
+    code += `                start_mob[0].get_right() + RIGHT * 0.5,\n`;
+    code += `                end_mob[0].get_left() + LEFT * 0.5,\n`;
+    code += `                end_mob[0].get_left(),\n`;
+    code += `            )\n`;
+    code += `            return ball, MoveAlongPath(ball, path, run_time=run_time, rate_func=smooth)\n`;
+    code += `\n`;
+
+    // Wave of requests across the pipeline
+    const waves = Math.min(3, Math.max(1, Math.ceil(state.rps / 200)));
+    code += `        # ${waves} ondas de requests fluindo pela arquitetura\n`;
+    code += `        for wave in range(${waves}):\n`;
+    code += `            balls = []\n`;
+    code += `            anims = []\n`;
+    code += `            colors = [${ballColors.join(', ')}]\n`;
+
+    if (nodeVars.length >= 2) {
+      code += `            pipeline = [${nodeVars.join(', ')}]\n`;
+      code += `            # ${Math.min(5, state.rps > 500 ? 5 : 3)} requests em paralelo por onda\n`;
+      const reqsPerWave = Math.min(5, state.rps > 500 ? 5 : 3);
+      code += `            for r in range(${reqsPerWave}):\n`;
+      code += `                for seg in range(len(pipeline) - 1):\n`;
+      code += `                    b, a = animate_request(\n`;
+      code += `                        pipeline[seg], pipeline[seg + 1],\n`;
+      code += `                        colors[(r + seg) % len(colors)],\n`;
+      code += `                        run_time=0.4,\n`;
+      code += `                    )\n`;
+      code += `                    balls.append(b)\n`;
+      code += `                    anims.append(a)\n`;
+      code += `\n`;
+      code += `            self.play(\n`;
+      code += `                *[FadeIn(b, scale=0.3) for b in balls],\n`;
+      code += `                run_time=0.15,\n`;
+      code += `            )\n`;
+      code += `            self.play(*anims, run_time=0.5)\n`;
+      code += `            self.play(*[FadeOut(b, scale=0.3) for b in balls], run_time=0.15)\n`;
+    }
+    code += `\n`;
+  }
+
+  // ── Burst animation
+  if (inclBurst) {
+    code += `        # ── Rajada (Burst ${state.burstMult}×) ──\n`;
+    code += `        burst_label = Text(\n`;
+    code += `            "⚡ RAJADA ${state.burstMult}×",\n`;
+    code += `            font_size=28, color=DANGER, font="Monospace", weight=BOLD,\n`;
+    code += `        ).to_edge(UP, buff=0.3)\n`;
+    code += `        burst_bg = RoundedRectangle(\n`;
+    code += `            corner_radius=0.15, width=burst_label.width + 0.6, height=0.55,\n`;
+    code += `            fill_color="#1a0505", fill_opacity=0.9,\n`;
+    code += `            stroke_color=DANGER, stroke_width=2,\n`;
+    code += `        ).move_to(burst_label.get_center())\n`;
+    code += `        burst_group = VGroup(burst_bg, burst_label)\n`;
+    code += `        burst_group.set_z_index(100)\n`;
+    code += `\n`;
+    code += `        # Flash vermelho nos cards\n`;
+    const allCardVars = compData.map(c => c.varName);
+    code += `        self.play(\n`;
+    code += `            FadeIn(burst_group, scale=1.3),\n`;
+    allCardVars.forEach(v => {
+      code += `            ${v}[0].animate.set_stroke(color=DANGER, width=3),\n`;
+    });
+    code += `            run_time=0.4,\n`;
+    code += `        )\n`;
+    code += `\n`;
+
+    // Burst requests — many more balls
+    if (inclReqs && nodeVars.length >= 2) {
+      code += `        # Muitos requests simultâneos durante burst\n`;
+      code += `        burst_balls = []\n`;
+      code += `        burst_anims = []\n`;
+      code += `        pipeline = [${nodeVars.join(', ')}]\n`;
+      code += `        burst_colors = [DANGER, WARN, ACCENT, PURPLE, GREEN]\n`;
+      code += `        for r in range(8):\n`;
+      code += `            for seg in range(len(pipeline) - 1):\n`;
+      code += `                b, a = animate_request(\n`;
+      code += `                    pipeline[seg], pipeline[seg + 1],\n`;
+      code += `                    burst_colors[r % len(burst_colors)],\n`;
+      code += `                    run_time=0.3,\n`;
+      code += `                )\n`;
+      code += `                burst_balls.append(b)\n`;
+      code += `                burst_anims.append(a)\n`;
+      code += `\n`;
+      code += `        self.play(*[FadeIn(b, scale=0.3) for b in burst_balls], run_time=0.1)\n`;
+      code += `        self.play(*burst_anims, run_time=0.4)\n`;
+      code += `        self.play(*[FadeOut(b, scale=0.5) for b in burst_balls], run_time=0.2)\n`;
+    }
+
+    code += `\n`;
+    // Restore normal
+    code += `        # Volta ao normal\n`;
+    code += `        self.play(\n`;
+    code += `            FadeOut(burst_group),\n`;
+    allCardVars.forEach(v => {
+      const c = compData.find(x => x.varName === v);
+      code += `            ${v}[0].animate.set_stroke(color="${c?.color || '#252d3d'}", width=2),\n`;
+    });
+    code += `            run_time=0.5,\n`;
+    code += `        )\n`;
+    code += `\n`;
+  }
+
+  // ── Ending
+  code += `        # ── Encerramento ──\n`;
+  code += `        self.wait(1)\n`;
+  code += `        watermark = Text(\n`;
+  code += `            "SysDesign.sim", font_size=11, color="${dim}", font="Monospace",\n`;
+  code += `        ).to_corner(DR, buff=0.3)\n`;
+  code += `        self.play(FadeIn(watermark), run_time=0.3)\n`;
+  code += `        self.wait(1.5)\n`;
+
+  // Save and display
+  lastManimCode = code;
+  pre.textContent = code;
+  wrap.style.display = 'block';
+  status.textContent = `✓ Código Manim gerado — ${compData.length} componentes · ${code.split('\n').length} linhas`;
+  status.className = 'export-status ok';
+}
+
+function copyManimCode() {
+  if (!lastManimCode) return;
+  navigator.clipboard.writeText(lastManimCode).then(() => {
+    const btn = document.querySelector('.manim-code-wrap .copy-float');
+    btn.textContent = '✓ Copiado!';
+    setTimeout(() => btn.textContent = '📋 Copiar', 2000);
+  });
+}
+
+function downloadManimCode() {
+  if (!lastManimCode) {
+    generateManimCode();
+    if (!lastManimCode) return;
+  }
+  const blob = new Blob([lastManimCode], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `sysdesign_scene.py`;
+  a.click();
+  document.getElementById('manim-status').textContent = '✓ Arquivo sysdesign_scene.py baixado!';
+  document.getElementById('manim-status').className = 'export-status ok';
+}
+</script>
+</body>
+</html>

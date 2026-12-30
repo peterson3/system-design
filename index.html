@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SysDesign Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script>
+// Aplica o tema antes da primeira pintura, para a tela não piscar
+try { const t = (JSON.parse(localStorage.getItem('sysdesign.appearance')) || {}).theme; if (t === 'light' || (t === 'system' && matchMedia('(prefers-color-scheme: light)').matches)) document.documentElement.dataset.theme = 'light'; } catch (e) {}
+</script>
+<script type="module" src="/src/main.js"></script>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo"><div class="dot"></div>SysDesign.sim</div>
+  <button class="btn btn-export" data-action="openLibrary">📚 Biblioteca</button>
+  <label class="param-group"><span class="param-label">req/s</span><input class="param-val" data-load="rps" type="number" min="1" max="1000000"></label>
+  <label class="param-group"><span class="param-label">Rajada</span><input class="param-val" data-load="burst" type="number" min="1" max="100" style="width:42px"><span class="param-unit">×</span></label>
+  <span class="design-title" id="design-title"></span>
+  <div class="spacer"></div>
+  <div class="metric-pill" id="pill-latency"><span>P99</span><span class="val" id="live-p99">—</span></div>
+  <div class="metric-pill" id="pill-error"><span>Erro</span><span class="val" id="live-err">—</span></div>
+  <div class="metric-pill" id="pill-tput"><span>Vazão</span><span class="val" id="live-tput">—</span></div>
+  <span id="mode-badge" class="mode-badge stopped">Parado</span>
+  <button class="btn btn-primary" id="btn-run" data-action="toggleSim">▶ Simular</button>
+  <button class="btn btn-danger" data-action="burst">⚡ Rajada</button>
+  <button class="btn btn-export" data-action="openExport">📷 Exportar</button>
+  <button class="btn btn-ghost" data-action="clear">Limpar</button>
+  <button class="btn btn-ghost btn-icon" data-action="toggleTheme" id="btn-theme"></button>
+  <button class="btn btn-ghost btn-icon" data-action="toggleAppearance" id="btn-appearance" aria-label="Configurações" title="Tema, visão e livros" aria-expanded="false" aria-controls="appearance">⚙</button>
+</div>
+<div class="popover" id="appearance" role="dialog" aria-label="Configurações" hidden>
+  <div class="config-group-title">Tema</div>
+  <div class="segmented"><button data-action="setTheme" data-theme-option="dark">🌙 Escuro</button><button data-action="setTheme" data-theme-option="light">☀️ Claro</button><button data-action="setTheme" data-theme-option="system">Sistema</button></div>
+  <div class="config-group-title">Visão do canvas</div>
+  <div class="segmented"><button data-action="setView" data-view-option="flat">2D</button><button data-action="setView" data-view-option="top">3D de cima</button><button data-action="setView" data-view-option="iso">3D isométrica</button></div>
+  <div class="config-group-title">Avaliação</div>
+  <button class="tool-btn" data-action="showBooks">📖 Livros de referência (PDF)</button>
+</div>
+
+<div class="main">
+  <div class="sidebar-left" id="side-left">
+    <div class="sidebar-search"><input class="text-input" id="comp-search" type="search" placeholder="Buscar componente…" aria-label="Buscar componente"></div>
+    <div id="palette"></div>
+  </div>
+
+  <div class="canvas-area" id="canvas">
+    <div id="world">
+      <svg id="arrows-svg"></svg>
+      <div class="placed-comp" id="entry-point" title="Ponto de entrada — Internet">
+        <svg class="pc-block" aria-hidden="true"></svg>
+        <div class="pc-header">
+          <div class="pc-icon" style="--c:#0a1020;--b:#1e3a5f;font-size:18px;">🌍</div>
+          <div class="pc-name" style="font-size:10px;color:var(--text2)">Internet</div>
+        </div>
+        <div style="font-size:9px;color:var(--text2);text-align:center;" id="entry-rps">—</div>
+        <div class="port" data-port="0" title="Arraste até um componente para conectar"></div>
+      </div>
+    </div>
+    <div class="canvas-hint" id="canvas-hint">
+      <div class="big">Arraste componentes aqui</div>
+      <div class="small">ou abra a 📚 Biblioteca e comece por um exemplo pronto</div>
+    </div>
+    <div class="canvas-find" id="canvas-find" hidden>
+      <input class="text-input" id="find-input" type="search" role="combobox" aria-expanded="false" aria-controls="find-list" autocomplete="off" placeholder="🔍 Buscar no canvas (Ctrl+F)" aria-label="Buscar no canvas por nome, tabela, arquivo ou problema">
+      <div class="find-list" id="find-list" role="listbox" hidden></div>
+    </div>
+    <div class="repo-bar" id="repo-bar" aria-label="Repositórios de origem" hidden></div>
+    <button class="side-toggle left" data-action="toggleSide" data-side="left" aria-controls="side-left"></button>
+    <button class="side-toggle right" data-action="toggleSide" data-side="right" aria-controls="side-right"></button>
+    <div class="canvas-tools">
+      <button class="tool-btn" data-action="zoomOut" aria-label="Diminuir zoom">−</button>
+      <button class="tool-btn" data-action="zoomReset" id="zoom-label" title="Voltar a 100%">100%</button>
+      <button class="tool-btn" data-action="zoomIn" aria-label="Aumentar zoom">+</button>
+      <button class="tool-btn" data-action="fit">Enquadrar</button>
+      <button class="tool-btn" data-action="nextView" id="btn-view" title="Alternar a visão: 2D, 3D de cima, 3D isométrica"></button>
+      <button class="tool-btn" data-action="toggleFocus" id="btn-focus" title="Ao selecionar um item, esmaece tudo o que não faz parte do caminho dele">🔦 Foco</button>
+      <button class="tool-btn" data-action="toggleGroups" id="btn-group" title="Recolhe o que vem depois de cada use case" hidden>▣ Agrupar</button>
+      <button class="tool-btn icon" data-action="undo" id="btn-undo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled>↶</button>
+      <button class="tool-btn icon" data-action="redo" id="btn-redo" title="Refazer (Ctrl+Shift+Z ou Ctrl+Y)" aria-label="Refazer" disabled>↷</button>
+      <div class="lab-wrap">
+        <button class="tool-btn" data-action="toggleLab" id="btn-lab" aria-expanded="false" aria-controls="lab-menu">🧪 Laboratório ▴</button>
+        <div class="lab-menu" id="lab-menu" hidden>
+          <div class="config-group-title">Diagnóstico</div>
+          <button data-action="showCapacity"><span class="ico">📈</span><span><b>Capacidade máxima</b><small>Quanto aguenta, quem cai primeiro e o próximo passo</small></span></button>
+          <button data-action="showAdvice"><span class="ico">🛠</span><span><b>Sugestões de correção</b><small>Testa índices, cache, réplicas… e ordena pelo ganho</small></span></button>
+          <button data-action="showHints"><span class="ico">💡</span><span><b>Dicas de system design</b><small>O que observar neste desenho e por quê</small></span></button>
+          <button data-action="showEvaluation"><span class="ico">🎓</span><span><b>Avaliar com os livros</b><small>O design ou um use case, com citação dos seus PDFs</small></span></button>
+          <button data-action="showScenarios"><span class="ico">⚖</span><span><b>Comparar cenários</b><small>Hoje, com índice, com cache… lado a lado</small></span></button>
+          <button data-action="showFailures"><span class="ico">💥</span><span><b>Falhas</b><small>Derruba ou atrasa um componente por vez</small></span></button>
+          <button data-action="showDay"><span class="ico">🗓</span><span><b>Janela do Control-M</b><small>24 horas de jobs e API disputando o banco</small></span></button>
+          <button data-action="showLocks"><span class="ico">🔒</span><span><b>Locks e deadlocks</b><small>Quem grava as mesmas tabelas, e em que ordem</small></span></button>
+          <div class="config-group-title">Medição</div>
+          <button data-action="showConfidence"><span class="ico">🎯</span><span><b>Confiança dos números</b><small>O que é medido ou suposto, e o que medir primeiro</small></span></button>
+          <button data-action="showK6"><span class="ico">⚙</span><span><b>Gerar teste k6</b><small>Script com as rotas e os pesos do diagrama</small></span></button>
+          <button data-action="showMeasure"><span class="ico">📏</span><span><b>Medições</b><small>Importa k6, JMeter, APM, plano ou Query Store</small></span></button>
+          <button data-action="showCompare"><span class="ico">🔀</span><span><b>Comparar versões</b><small>Duas análises do mesmo repositório</small></span></button>
+        </div>
+      </div>
+      <button class="tool-btn" data-action="showPicker" id="btn-entries" hidden>🎯 Endpoints</button>
+      <button class="tool-btn on" data-action="toggleAuto" id="btn-auto" title="Liga os componentes em sequência, da esquerda para a direita">⛓ Conexão automática</button>
+    </div>
+    <div class="legend"><span class="legend-src" id="legend-src" title="Origem da latência de cada componente" hidden><b class="medido">●</b> medido <b class="codigo">◐</b> código <b class="informado">◆</b> informado <b class="suposto">○</b> suposto</span><span><i style="background:var(--read)"></i>leitura</span><span><i style="background:var(--write)"></i>escrita</span><span><i style="background:var(--danger)"></i>falha</span></div>
+  </div>
+
+  <div class="sidebar-right" id="side-right">
+    <div class="right-panel-title" id="right-title">Configurações</div>
+    <div id="global-panel">
+      <div class="config-group" id="about-group" style="display:none">
+        <div class="config-group-title">Sobre este design</div>
+        <div class="about" id="about"></div>
+      </div>
+      <div class="config-group" id="findings-group" style="display:none">
+        <div class="config-group-title">Problemas no código</div>
+        <div id="findings"></div>
+      </div>
+      <div class="config-group">
+        <div class="config-group-title">Carga global</div>
+        <div class="slider-row">
+          <div class="sl-header"><span class="sl-label">Requests/s</span><span class="sl-val" id="sl-rps-val"></span></div>
+          <input type="range" min="0" max="6" step="0.01" id="sl-rps" aria-label="Requests por segundo">
+        </div>
+        <div class="slider-row">
+          <div class="sl-header"><span class="sl-label">Leituras</span><span class="sl-val" id="sl-read-val"></span></div>
+          <input type="range" min="0" max="100" data-load="readPct" aria-label="Percentual de leituras">
+        </div>
+        <div class="slider-row">
+          <div class="sl-header"><span class="sl-label">Mult. de rajada</span><span class="sl-val" id="sl-burst-val"></span></div>
+          <input type="range" min="1" max="50" data-load="burst" aria-label="Multiplicador de rajada">
+        </div>
+      </div>
+      <div class="config-group">
+        <div class="config-group-title">Estimar carga por usuários</div>
+        <div class="config-row"><label for="f-users">Usuários ativos/dia</label><input class="config-input" id="f-users" data-load="users" type="number" min="1" style="width:96px"></div>
+        <div class="config-row"><label for="f-perUser">Requests por usuário/dia</label><input class="config-input" id="f-perUser" data-load="perUser" type="number" min="1" style="width:96px"></div>
+        <div class="config-row"><span class="hint" id="estimate" style="margin:0"></span><button class="tool-btn" data-action="useEstimate">Usar</button></div>
+      </div>
+      <div class="config-group">
+        <div class="config-group-title">SLOs</div>
+        <div class="config-row"><label for="f-avail">Disponibilidade</label>
+          <select class="config-select" id="f-avail" data-load="slo">
+            <option value="99">99%</option><option value="99.9">99,9%</option><option value="99.95">99,95%</option><option value="99.99">99,99%</option><option value="99.999">99,999%</option>
+          </select></div>
+        <div class="config-row"><label for="f-p99">P99 máximo</label><input class="config-input" id="f-p99" type="number" min="1" data-load="p99"><span class="unit">ms</span></div>
+        <div class="config-row"><label for="f-err">Erro tolerado</label><input class="config-input" id="f-err" type="number" min="0" max="100" step="0.1" data-load="maxErr"><span class="unit">%</span></div>
+      </div>
+      <div class="config-group">
+        <div class="config-group-title">Métricas ao vivo</div>
+        <div id="metrics-panel"></div>
+      </div>
+      <div class="config-group">
+        <div class="config-group-title">💡 Recomendações</div>
+        <div id="recommendations" style="font-size:10px;color:var(--text3);line-height:1.6;"></div>
+      </div>
+    </div>
+    <div id="comp-panel" style="display:none"></div>
+  </div>
+</div>
+
+<div class="statusbar">
+  <div class="status-item"><div class="status-dot" id="sys-dot" style="background:var(--text2)"></div><span id="sys-status">Sistema parado</span></div>
+  <div class="status-item" id="live-status" hidden><span id="live-text"></span></div>
+  <div class="status-item">⏱ Tick: <span id="tick-count">0</span></div>
+  <div class="status-item">🧩 Componentes: <span id="comp-count">0</span></div>
+  <div class="spacer"></div>
+  <div class="status-item">Clique para configurar · arraste o ponto azul para conectar · Delete remove · roda do mouse dá zoom</div>
+</div>
+
+<div class="toast" id="toast" role="status"><span id="toast-text"></span><button id="toast-action" hidden></button></div>
+
+<div class="export-modal-overlay" id="picker-overlay" style="display:none" data-overlay="closePicker">
+  <div class="export-modal picker-modal" role="dialog" aria-label="Escolher endpoints">
+    <button class="export-close" data-action="closePicker" aria-label="Fechar">✕</button>
+    <h2 id="picker-title"></h2>
+    <p class="subtitle" style="margin-bottom:12px">Escolha as entradas que vão para o canvas. O peso define a parte do tráfego de cada uma; em jobs, disparos por minuto.</p>
+    <input class="text-input" id="picker-search" type="search" placeholder="Filtrar rota, evento ou job…" aria-label="Filtrar entradas">
+    <div id="picker-list"></div>
+    <div class="lib-bar" style="margin:14px 0 0;align-items:center"><span id="picker-count" class="hint" style="flex:1;margin:0"></span>
+      <button class="btn btn-ghost" data-action="pickerJoin" title="Mostra no mesmo canvas outro repositório que este chama">➕ Juntar repositório</button><button class="btn btn-ghost" data-action="pickerNone">Nenhum</button><button class="btn btn-ghost" data-action="pickerAll">Todos</button><button class="btn btn-primary" data-action="pickerApply">Montar diagrama</button></div>
+  </div>
+</div>
+
+<div class="export-modal-overlay" id="library-overlay" style="display:none" data-overlay="closeLibrary">
+  <div class="export-modal lib-modal" role="dialog" aria-label="Biblioteca de system designs">
+    <button class="export-close" data-action="closeLibrary" aria-label="Fechar">✕</button>
+    <h2>📚 Biblioteca de System Designs</h2>
+    <p class="subtitle" style="margin-bottom:14px">Abra um exemplo, simule, quebre e ajuste. Seus próprios designs ficam salvos neste navegador.</p>
+    <div class="lib-bar">
+      <input class="text-input" id="lib-search" type="search" placeholder="Buscar por nome ou tecnologia…" aria-label="Buscar exemplo">
+      <input class="text-input" id="save-name" type="text" maxlength="80" placeholder="Nome para salvar o atual" aria-label="Nome do design" style="flex:0 1 210px">
+      <button class="btn btn-export" data-action="saveDesign">💾 Salvar</button>
+      <button class="btn btn-ghost" data-action="exportJSON">⬇ JSON</button>
+      <button class="btn btn-ghost" data-action="importJSON">⬆ Importar</button>
+      <input type="file" id="import-file" accept=".json,application/json" multiple hidden>
+    </div>
+    <div class="chips" id="lib-chips"></div>
+    <p class="hint" id="lib-hint" hidden>Diagramas gerados pelo analisador a partir do código de projetos reais. Ao abrir, escolha os endpoints. Para ver um repositório seu, rode o analisador e use “Importar”.</p>
+    <div class="lib-grid" id="lib-grid"></div>
+  </div>
+</div>
+
+<div class="export-modal-overlay" id="report-overlay" style="display:none" data-overlay="closeReport">
+  <div class="export-modal report-modal" role="dialog" aria-labelledby="report-title">
+    <button class="export-close" data-action="closeReport" aria-label="Fechar">✕</button>
+    <h2 id="report-title"></h2>
+    <p class="subtitle" id="report-sub"></p>
+    <div id="report-body"></div>
+    <div class="export-actions" id="report-actions"></div>
+  </div>
+</div>
+
+<!-- REC RING -->
+<div class="rec-ring" id="rec-ring">
+  <div class="rec-dot"></div>
+  <span id="rec-label">Gravando GIF… 0s</span>
+</div>
+
+<!-- EXPORT MODAL -->
+<div class="export-modal-overlay" id="export-overlay" style="display:none" data-overlay="closeExport">
+  <div class="export-modal">
+    <button class="export-close" data-action="closeExport">✕</button>
+    <h2>📷 Exportar Diagrama</h2>
+    <p class="subtitle">Capture seu diagrama como imagem estática ou GIF animado com os requests em movimento.</p>
+
+    <div class="export-tabs">
+      <button class="export-tab active" data-action="exportTab" data-tab="png">🖼 PNG</button>
+      <button class="export-tab" data-action="exportTab" data-tab="gif">🎬 GIF</button>
+      <button class="export-tab" data-action="exportTab" data-tab="manim">🎬 Manim</button>
+      <button class="export-tab" data-action="exportTab" data-tab="doc">📄 Documento</button>
+      <button class="export-tab" data-action="exportTab" data-tab="diagram">🧩 PlantUML e draw.io</button>
+    </div>
+
+    <!-- PNG TAB -->
+    <div class="export-section active" id="tab-png">
+      <div class="export-option-row">
+        <span class="export-opt-label">Escala (DPR)</span>
+        <select class="export-opt-val" id="png-scale">
+          <option value="1">1× (normal)</option>
+          <option value="2" selected>2× (retina)</option>
+          <option value="3">3× (alta res)</option>
+        </select>
+      </div>
+      <div class="export-option-row">
+        <span class="export-opt-label">Região</span>
+        <select class="export-opt-val" id="png-region">
+          <option value="all">Diagrama inteiro</option>
+          <option value="view">Área visível</option>
+        </select>
+      </div>
+      <div class="export-option-row">
+        <span class="export-opt-label">Fundo</span>
+        <select class="export-opt-val" id="png-bg">
+          <option value="theme">Tema atual</option>
+          <option value="#0a0c10">Escuro</option>
+          <option value="#ffffff">Branco</option>
+          <option value="transparent">Transparente</option>
+        </select>
+      </div>
+      <div class="export-option-row">
+        <span class="export-opt-label">Requests</span>
+        <select class="export-opt-val" id="png-requests">
+          <option value="no">Sem animação</option>
+          <option value="yes" selected>Incluir requests (cena atual)</option>
+        </select>
+      </div>
+
+      <div class="export-preview" id="png-preview">
+        <span style="font-size:11px;color:var(--text2)">Clique em "Gerar Preview" para visualizar</span>
+        <span class="export-preview-label" id="png-dim"></span>
+      </div>
+
+      <div class="export-status" id="png-status"></div>
+      <div class="export-actions">
+        <button class="btn btn-ghost" data-action="pngPreview">👁 Preview</button>
+        <button class="btn btn-primary" data-action="pngDownload">⬇ Baixar PNG</button>
+      </div>
+    </div>
+
+    <!-- GIF TAB -->
+    <div class="export-section" id="tab-gif">
+      <div class="export-option-row">
+        <span class="export-opt-label">Duração</span>
+        <select class="export-opt-val" id="gif-duration">
+          <option value="3">3 segundos</option>
+          <option value="5" selected>5 segundos</option>
+          <option value="8">8 segundos</option>
+          <option value="10">10 segundos</option>
+        </select>
+      </div>
+      <div class="export-option-row">
+        <span class="export-opt-label">FPS</span>
+        <select class="export-opt-val" id="gif-fps">
+          <option value="8">8 fps (leve)</option>
+          <option value="12" selected>12 fps (padrão)</option>
+          <option value="20">20 fps (suave)</option>
+        </select>
+      </div>
+
+      <div class="export-preview" id="gif-preview">
+        <span style="font-size:11px;color:var(--text2)" id="gif-preview-label">O GIF aparecerá aqui após a gravação</span>
+      </div>
+
+      <div class="export-progress"><div class="export-progress-fill" id="gif-prog"></div></div>
+      <div class="export-status" id="gif-status">Configure e clique em "Gravar GIF"</div>
+
+      <div class="export-actions">
+        <button class="btn btn-danger" id="btn-gif-rec" data-action="gifRecord">⏺ Gravar GIF</button>
+        <button class="btn btn-primary" id="btn-gif-dl" data-action="gifDownload" disabled style="opacity:0.4">⬇ Baixar GIF</button>
+      </div>
+    </div>
+
+    <!-- DOCUMENTO -->
+    <div class="export-section" id="tab-doc">
+      <p class="about" style="margin-bottom:12px">Gera um Markdown para o wiki, com diagrama, metas, premissas, riscos, decisões e os cenários comparados.</p>
+      <div class="export-option-row">
+        <span class="export-opt-label">Diagrama</span>
+        <select class="export-opt-val" id="doc-diagram">
+          <option value="flowchart" selected>Mermaid: fluxo (GitHub, Azure DevOps, GitLab)</option>
+          <option value="c4">Mermaid: C4 (experimental)</option>
+        </select>
+      </div>
+      <div class="export-actions"><button class="btn btn-primary" data-action="showDocument">Gerar documento</button></div>
+    </div>
+
+    <!-- PLANTUML E DRAW.IO -->
+    <div class="export-section" id="tab-diagram">
+      <div class="export-option-row">
+        <label class="export-opt-label" for="diagram-format">Formato</label>
+        <select class="export-opt-val" id="diagram-format">
+          <option value="drawio" selected>draw.io (diagrams.net)</option>
+          <option value="plantuml">PlantUML</option>
+        </select>
+      </div>
+      <div class="export-option-row">
+        <label class="export-opt-label" for="diagram-expand">Grupos recolhidos</label>
+        <select class="export-opt-val" id="diagram-expand">
+          <option value="canvas" selected>Como no canvas</option>
+          <option value="all">Abrir todos</option>
+        </select>
+      </div>
+      <p class="hint" id="diagram-help"></p>
+      <pre class="code" id="diagram-code" tabindex="0" aria-label="Prévia do arquivo"></pre>
+      <div class="export-actions">
+        <button class="btn btn-ghost" data-action="diagramCopy">📋 Copiar</button>
+        <button class="btn btn-primary" data-action="diagramDownload" id="diagram-download">⬇ Baixar</button>
+      </div>
+    </div>
+
+    <!-- MANIM TAB -->
+    <div class="export-section" id="tab-manim">
+      <p style="font-size:10px;color:var(--text3);line-height:1.6;margin-bottom:12px;">
+        Gera um script Python para <b>Manim Community Edition</b> que recria sua arquitetura
+        com animações profissionais de requests, métricas e rajada — perfeito para vídeos e apresentações.
+      </p>
+
+      <div class="manim-opt-group">
+        <div class="export-option-row">
+          <span class="export-opt-label">Qualidade</span>
+          <select class="export-opt-val" id="manim-quality">
+            <option value="l">480p (rápido)</option>
+            <option value="m" selected>720p</option>
+            <option value="h">1080p</option>
+            <option value="k">4K</option>
+          </select>
+        </div>
+        <div class="export-option-row">
+          <span class="export-opt-label">Tema</span>
+          <select class="export-opt-val" id="manim-theme">
+            <option value="dark" selected>Escuro (original)</option>
+            <option value="light">Claro</option>
+          </select>
+        </div>
+        <div class="export-option-row">
+          <span class="export-opt-label">Animar requests</span>
+          <select class="export-opt-val" id="manim-requests">
+            <option value="yes" selected>Sim — com bolinhas</option>
+            <option value="no">Não — só diagrama</option>
+          </select>
+        </div>
+        <div class="export-option-row">
+          <span class="export-opt-label">Animar rajada</span>
+          <select class="export-opt-val" id="manim-burst">
+            <option value="yes" selected>Sim — cena de burst</option>
+            <option value="no">Não</option>
+          </select>
+        </div>
+        <div class="export-option-row">
+          <span class="export-opt-label">Mostrar métricas</span>
+          <select class="export-opt-val" id="manim-metrics">
+            <option value="yes" selected>Sim — RPS, latência, carga</option>
+            <option value="no">Não</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="manim-code-wrap" id="manim-code-wrap" style="display:none">
+        <button class="copy-float" data-action="manimCopy">📋 Copiar</button>
+        <pre id="manim-code-pre"></pre>
+      </div>
+
+      <div class="export-status" id="manim-status">Configure as opções e clique em "Gerar Código"</div>
+      <div class="export-actions">
+        <button class="btn btn-ghost" data-action="manimGenerate">⚡ Gerar Código</button>
+        <button class="btn btn-primary" data-action="manimDownload">⬇ Baixar .py</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

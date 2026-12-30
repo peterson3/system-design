@@ -1,0 +1,17 @@
+// Capacidade, correções, k6, janela do Control-M, locks e desfazer, na página.
+import fs from 'node:fs';
+import { PAGE, launch, ok } from './browser.mjs';
+const { b, p, errs, act, save } = await launch(1440, 900), lab = async a => { await act('toggleLab'); await act(a); }, count = () => p.locator('[data-comp]').count(), body = () => p.textContent('#report-body');
+await p.goto(PAGE); await act('openLibrary'); await p.click('[data-chip*="Repos"]'); await p.click('[data-repo=orders]'); await act('pickerAll'); await act('pickerApply'); await p.waitForTimeout(400);
+await act('toggleLab'); await p.screenshot({ path: 'menu-lab.png' }); await act('toggleLab');
+await lab('showLocks'); ok('locks: aprovar e cancelar em ordem contrária', /ordem contrária/.test(await body())); await p.screenshot({ path: 'locks.png' }); await p.keyboard.press('Escape');
+await act('openLibrary'); await p.click('[data-chip=Todos]'); await p.click('[data-example=batch-window]'); await lab('showDay'); await p.waitForSelector('.day-chart svg'); await p.screenshot({ path: 'dia.png' }); ok('dia: mostra o conflito', /atrapalham a API/.test(await body()));
+await p.locator('[data-move]').first().click(); await p.waitForTimeout(500); ok('dia: mover resolve', /cabem sem atrapalhar/.test(await body())); await p.locator('[data-f=start]').first().fill('10:00'); await p.keyboard.press('Tab'); await p.waitForTimeout(600); await p.hover('.day-chart .hit'); ok('dia: dica ao passar o mouse', await p.locator('.day-tip:visible').count() === 1); await p.screenshot({ path: 'dia-dica.png' });
+await p.click('#report-overlay .export-close'); await p.click('#btn-theme'); await lab('showDay'); await p.waitForSelector('.day-chart svg'); ok('dia: agenda guardada', await p.locator('[data-f=start]').first().inputValue() === '10:00'); await p.screenshot({ path: 'dia-claro.png' }); await p.keyboard.press('Escape'); await p.click('#btn-theme');
+await act('openLibrary'); await p.click('[data-chip*="Repos"]'); await p.click('[data-repo=orders]'); await act('pickerAll'); await act('pickerApply'); await p.waitForTimeout(400);
+await lab('showK6'); await p.screenshot({ path: 'k6.png' }); ok('k6: baixa o script', await save('[data-do=save]', 'carga.js') > 2000 && /sysdesign-k6 rps=/.test(fs.readFileSync('carga.js', 'utf8'))); await p.keyboard.press('Escape');
+let t = Date.now(); await lab('showAdvice'); await p.waitForSelector('.pick', { timeout: 20000 }); ok('correções', await p.locator('.pick').count() > 2, `${Date.now() - t}ms`); await p.screenshot({ path: 'correcoes.png' });
+await p.click('[data-do=apply]'); await p.waitForTimeout(500); await p.keyboard.press('Control+z'); await p.waitForTimeout(100); ok('desfaz a correção', await p.locator('#btn-redo').isEnabled());
+t = Date.now(); await lab('showCapacity'); await p.waitForSelector('.cap-bar', { timeout: 20000 }); ok('capacidade', /Aguenta/.test(await body()), `${Date.now() - t}ms`); await p.screenshot({ path: 'capacidade.png' }); await p.keyboard.press('Escape');
+await act('openLibrary'); await p.click('[data-chip=Todos]'); await p.click('[data-example=services-rabbitmq]'); await p.waitForTimeout(500); const n = await count(); await p.keyboard.press('Control+z'); await p.waitForTimeout(200); ok('Ctrl+Z volta ao design anterior', await count() !== n); await p.keyboard.press('Control+Shift+z'); await p.waitForTimeout(200); ok('Ctrl+Shift+Z refaz', await count() === n);
+await p.screenshot({ path: 'barra.png' }); ok('sem erros na página', !errs.length, errs.join(' | ')); await b.close();
